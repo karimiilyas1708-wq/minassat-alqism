@@ -11,7 +11,6 @@ import {
   collection,
   doc,
   addDoc,
-  updateDoc,
   deleteDoc,
   setDoc,
   onSnapshot,
@@ -29,14 +28,11 @@ import {
   Search,
   Clock,
   ExternalLink,
-  GraduationCap,
   CheckCircle2,
   AlertCircle,
   LayoutDashboard,
   Layers,
   X,
-  UserCheck,
-  Sparkles,
   Filter,
   ChevronLeft,
   School,
@@ -44,6 +40,20 @@ import {
   Lock,
   KeyRound
 } from 'lucide-react';
+
+// ============================================================================
+// إعدادات قاعدة البيانات السحابية (Firebase) باش تبقى البيانات عند الجميع:
+// عمر هاد الحقول من Firebase Console > Project settings > Your apps (Web)
+// أو خليها فارغة إلى كنتي غادي تخدم بـ localStorage / متغيرات البيئة في Vercel.
+// ============================================================================
+const MANUAL_FIREBASE_CONFIG = {
+  apiKey: import.meta.env?.VITE_FIREBASE_API_KEY || '',
+  authDomain: import.meta.env?.VITE_FIREBASE_AUTH_DOMAIN || '',
+  projectId: import.meta.env?.VITE_FIREBASE_PROJECT_ID || '',
+  storageBucket: import.meta.env?.VITE_FIREBASE_STORAGE_BUCKET || '',
+  messagingSenderId: import.meta.env?.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
+  appId: import.meta.env?.VITE_FIREBASE_APP_ID || ''
+};
 
 const TRANSLATIONS = {
   ar: {
@@ -56,8 +66,6 @@ const TRANSLATIONS = {
     orLogin: 'تسجيل الدخول إلى المنصة',
     fullName: 'الاسم الكامل',
     emailOpt: 'البريد الإلكتروني (اختياري)',
-    cycleLabel: 'السلك / المستوى الدراسي',
-    classLabel: 'اختر قسمك أو مجموعتك (Groupe / Classe)',
     enterTeacher: 'الدخول إلى لوحة الأستاذ',
     enterStudent: 'الدخول إلى بوابة قسمي',
     navOverview: 'الرئيسية',
@@ -78,24 +86,13 @@ const TRANSLATIONS = {
     addExam: 'إضافة امتحان',
     addLesson: 'إضافة درس',
     addExercise: 'إضافة تمرين',
-    addClass: 'إضافة قسم جديد',
-    viewClassContent: 'عرض محتوى القسم',
-    confirmDeleteTitle: 'تأكيد الحذف',
-    cancel: 'إلغاء',
-    yesDelete: 'نعم، احذف',
-    saveChanges: 'حفظ التعديلات',
-    publishSave: 'نشر وحفظ',
-    saving: 'جاري الحفظ...',
-    teacherPinLabel: 'رمز الدخول الخاص بالأستاذ (PIN)',
-    teacherPinPlaceholder: 'أدخل الرمز السري (للتجربة: 2026)',
-    classCodeLabel: 'كود القسم السري (يُعطى من طرف الأستاذ)',
-    classCodePlaceholder: 'أدخل كود القسم',
-    wrongTeacherPin: 'رمز الأستاذ غير صحيح! المرجو التحقق من الرمز.',
     wrongClassCode: 'كود القسم غير صحيح! لا يمكنك الدخول لقسم آخر.',
     tabLogin: 'تسجيل الدخول',
     tabRegister: 'إنشاء حساب أستاذ',
     passwordLabel: 'الكود السري / كلمة المرور',
     passwordPlaceholder: 'اختر كوداً سرياً خاصاً بك (4 حروف/أرقام على الأقل)',
+    classCodeLabel: 'كود القسم السري (يُعطى من طرف الأستاذ)',
+    classCodePlaceholder: 'أدخل كود القسم',
     registerSuccess: 'تم إنشاء حسابك بنجاح! يمكنك الآن إنشاء أقسامك وتحديد أكوادها.',
     emailExists: 'هذا البريد الإلكتروني مسجل مسبقاً، المرجو تسجيل الدخول.',
     wrongCredentials: 'البريد الإلكتروني أو الكود السري غير صحيح.'
@@ -110,8 +107,6 @@ const TRANSLATIONS = {
     orLogin: 'Connexion à la plateforme',
     fullName: 'Nom complet',
     emailOpt: 'Adresse e-mail (optionnel)',
-    cycleLabel: 'Cycle / Niveau d’études',
-    classLabel: 'Choisissez votre classe / groupe',
     enterTeacher: 'Accéder au tableau de bord',
     enterStudent: 'Accéder à ma classe',
     navOverview: 'Accueil',
@@ -132,36 +127,28 @@ const TRANSLATIONS = {
     addExam: 'Ajouter un examen',
     addLesson: 'Ajouter un cours',
     addExercise: 'Ajouter un exercice',
-    addClass: 'Nouvelle classe',
-    viewClassContent: 'Voir le contenu',
-    confirmDeleteTitle: 'Confirmer la suppression',
-    cancel: 'Annuler',
-    yesDelete: 'Oui, supprimer',
-    saveChanges: 'Enregistrer',
-    publishSave: 'Publier',
-    saving: 'Enregistrement...',
-    teacherPinLabel: 'Code PIN Enseignant',
-    teacherPinPlaceholder: 'Entrez le code PIN (démo : 2026)',
-    classCodeLabel: 'Code secret de la classe',
-    classCodePlaceholder: 'Entrez le code de la classe',
-    wrongTeacherPin: 'Code PIN enseignant incorrect !',
     wrongClassCode: 'Code de classe incorrect ! Accès refusé.',
     tabLogin: 'Connexion',
     tabRegister: 'Créer un compte Prof',
     passwordLabel: 'Code secret / Mot de passe',
     passwordPlaceholder: 'Choisissez un code secret (min. 4 caractères)',
+    classCodeLabel: 'Code secret de la classe',
+    classCodePlaceholder: 'Entrez le code de la classe',
     registerSuccess: 'Compte créé avec succès ! Vous pouvez créer vos classes.',
     emailExists: 'Cet e-mail est déjà utilisé, veuillez vous connecter.',
     wrongCredentials: 'E-mail ou code secret incorrect.'
   }
 };
 
-const hasFirebaseConfig =
-  typeof __firebase_config !== 'undefined' && Boolean(__firebase_config);
+const resolvedFirebaseConfig =
+  typeof __firebase_config !== 'undefined' && Boolean(__firebase_config)
+    ? JSON.parse(__firebase_config)
+    : MANUAL_FIREBASE_CONFIG.apiKey && MANUAL_FIREBASE_CONFIG.projectId
+    ? MANUAL_FIREBASE_CONFIG
+    : null;
 
-const firebaseConfig = hasFirebaseConfig ? JSON.parse(__firebase_config) : null;
-
-const app = hasFirebaseConfig ? initializeApp(firebaseConfig) : null;
+const hasFirebaseConfig = Boolean(resolvedFirebaseConfig);
+const app = hasFirebaseConfig ? initializeApp(resolvedFirebaseConfig) : null;
 const auth = hasFirebaseConfig ? getAuth(app) : null;
 const db = hasFirebaseConfig ? getFirestore(app) : null;
 const appId = typeof __app_id !== 'undefined' ? __app_id : 'minassat-alqism-app';
@@ -171,7 +158,23 @@ const getPublicCol = (colName) =>
 const getPublicDoc = (colName, id) =>
   doc(db, 'artifacts', appId, 'public', 'data', colName, id);
 
-// حفظ واسترجاع سحابي مشترك لجميع المستخدمين عبر Firestore مع احتياط محلي تلقائي
+const readLocal = (key, fallback) => {
+  try {
+    const raw = localStorage.getItem(`${appId}_${key}`);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const writeLocal = (key, value) => {
+  try {
+    localStorage.setItem(`${appId}_${key}`, JSON.stringify(value));
+  } catch {
+    // تجاهل أخطاء التخزين إن وجدت
+  }
+};
+
 const fetchSharedCollection = async (colName, fallbackList) => {
   if (!hasFirebaseConfig || !db) {
     return readLocal(colName, fallbackList);
@@ -397,23 +400,6 @@ const LOCAL_SEED_EXERCISES = [
   }
 ];
 
-const readLocal = (key, fallback) => {
-  try {
-    const raw = localStorage.getItem(`${appId}_${key}`);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
-const writeLocal = (key, value) => {
-  try {
-    localStorage.setItem(`${appId}_${key}`, JSON.stringify(value));
-  } catch {
-    // تجاهل أخطاء التخزين إن وجدت
-  }
-};
-
 export default function App() {
   const [lang, setLang] = useState('ar');
   const t = TRANSLATIONS[lang];
@@ -437,7 +423,6 @@ export default function App() {
   const [exams, setExams] = useState([]);
   const [lessons, setLessons] = useState([]);
   const [exercises, setExercises] = useState([]);
-  const [dataLoading, setDataLoading] = useState(true);
   const [teachers, setTeachers] = useState(() =>
     readLocal('teachers', [
       {
@@ -516,7 +501,6 @@ export default function App() {
       if (!isCloudUser) {
         setFbUser({ uid: 'shared-guest', isLocal: true });
       }
-      setDataLoading(false);
       setAuthReady(true);
     };
 
@@ -587,30 +571,6 @@ export default function App() {
           createdAt: new Date().toISOString()
         });
 
-        await addDoc(getPublicCol('exams'), {
-          classId: firstClass.id,
-          className: firstClass.name,
-          subject: 'الفيزياء والكيمياء',
-          type: 'امتحان تطبيقي',
-          date: addDaysISO(9),
-          time: '14:30',
-          room: 'مختبر الفيزياء 1',
-          notes: 'تطبيق حول الدارات الكهربائية وقانون أوم.',
-          createdAt: new Date().toISOString()
-        });
-
-        await addDoc(getPublicCol('exams'), {
-          classId: secondClass.id,
-          className: secondClass.name,
-          subject: 'علوم الحياة والأرض',
-          type: 'فرض محروس رقم 2',
-          date: addDaysISO(6),
-          time: '10:00',
-          room: 'القاعة 05',
-          notes: 'يشمل وحدة استهلاك المادة العضوية وتدفق الطاقة.',
-          createdAt: new Date().toISOString()
-        });
-
         await addDoc(getPublicCol('lessons'), {
           classId: firstClass.id,
           className: firstClass.name,
@@ -622,25 +582,13 @@ export default function App() {
           createdAt: new Date().toISOString()
         });
 
-        await addDoc(getPublicCol('lessons'), {
-          classId: firstClass.id,
-          className: firstClass.name,
-          subject: 'اللغة الفرنسية',
-          title: 'Étude du roman à thèse : Le Dernier Jour d’un Condamné',
-          description:
-            'Analyse des champs lexicaux, des figures de style et de l’argumentation contre la peine de mort.',
-          link: '',
-          createdAt: new Date().toISOString()
-        });
-
         await addDoc(getPublicCol('exercises'), {
-          classId: firstClass.id,
-          className: firstClass.name,
-          subject: 'الرياضيات',
-          title: 'سلسلة تمارين رقم 3 : الدوال اللوغاريتمية',
-          instructions:
-            'إنجاز التمارين من 1 إلى 5 في دفتر المنزل. التركيز على مجموعة التعريف وحساب النهايات.',
-          dueDate: addDaysISO(3),
+          classId: secondClass.id,
+          className: secondClass.name,
+          subject: 'علوم الحياة والأرض',
+          title: 'سلسلة تمارين تطبيقية',
+          instructions: 'إنجاز التمارين في الدفتر قبل الحصة المقبلة.',
+          dueDate: addDaysISO(5),
           link: '',
           createdAt: new Date().toISOString()
         });
@@ -653,57 +601,40 @@ export default function App() {
   useEffect(() => {
     if (!fbUser || !hasFirebaseConfig || !db || fbUser.isLocal) return;
 
-    setDataLoading(true);
     seedInitialDataIfEmpty();
 
-    const unsubClasses = onSnapshot(
-      getPublicCol('classes'),
-      (snap) => {
-        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setClasses(list);
-        if (list.length > 0) {
-          setFormClassId((prev) => prev || list[0].id);
-        }
-        setDataLoading(false);
-      },
-      (err) => {
-        console.error('Classes snapshot error:', err);
-        setDataLoading(false);
+    const unsubClasses = onSnapshot(getPublicCol('classes'), (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      setClasses(list);
+      writeLocal('classes', list);
+      if (list.length > 0) {
+        setFormClassId((prev) => prev || list[0].id);
       }
-    );
+    });
 
-    const unsubExams = onSnapshot(
-      getPublicCol('exams'),
-      (snap) => {
-        const list = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-        setExams(list);
-      },
-      (err) => console.error('Exams snapshot error:', err)
-    );
+    const unsubExams = onSnapshot(getPublicCol('exams'), (snap) => {
+      const list = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      setExams(list);
+      writeLocal('exams', list);
+    });
 
-    const unsubLessons = onSnapshot(
-      getPublicCol('lessons'),
-      (snap) => {
-        const list = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-        setLessons(list);
-      },
-      (err) => console.error('Lessons snapshot error:', err)
-    );
+    const unsubLessons = onSnapshot(getPublicCol('lessons'), (snap) => {
+      const list = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      setLessons(list);
+      writeLocal('lessons', list);
+    });
 
-    const unsubExercises = onSnapshot(
-      getPublicCol('exercises'),
-      (snap) => {
-        const list = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
-        setExercises(list);
-      },
-      (err) => console.error('Exercises snapshot error:', err)
-    );
+    const unsubExercises = onSnapshot(getPublicCol('exercises'), (snap) => {
+      const list = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
+      setExercises(list);
+      writeLocal('exercises', list);
+    });
 
     return () => {
       unsubClasses();
@@ -712,32 +643,6 @@ export default function App() {
       unsubExercises();
     };
   }, [fbUser]);
-
-  const handleDemoLogin = (role) => {
-    if (role === 'teacher') {
-      setProfile({
-        name: 'ذ. محمد العمراني',
-        email: 'prof.elamrani@edu.ma',
-        role: 'teacher',
-        classId: null,
-        className: 'جميع الأقسام'
-      });
-      setActiveTab('overview');
-      setTeacherClassId('ALL');
-      showToast('مرحباً بك أستاذ محمد في لوحة التحكم');
-    } else {
-      const targetClass = classes[0] || { id: 'demo-1', name: '1ère Bac SM-A' };
-      setProfile({
-        name: 'سلمى بنعلي',
-        email: 'salma.benali@edu.ma',
-        role: 'student',
-        classId: targetClass.id,
-        className: targetClass.name
-      });
-      setActiveTab('exams');
-      showToast(`مرحباً سلمى! تم تحميل محتوى قسم ${targetClass.name}`);
-    }
-  };
 
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
@@ -1025,35 +930,13 @@ export default function App() {
           updatedAt: new Date().toISOString()
         };
         await saveSharedItem(colName, updatedRecord, true);
-        const updaterMap = {
-          class: { list: classes, set: setClasses, key: 'classes' },
-          exam: { list: exams, set: setExams, key: 'exams' },
-          lesson: { list: lessons, set: setLessons, key: 'lessons' },
-          exercise: { list: exercises, set: setExercises, key: 'exercises' }
-        };
-        const target = updaterMap[modalType];
-        const nextList = target.list.map((it) =>
-          it.id === editingItem.id ? updatedRecord : it
-        );
-        target.set(nextList);
-        writeLocal(target.key, nextList);
         showToast('تم التحديث بنجاح');
       } else {
         const newRecord = {
           ...payload,
           createdAt: new Date().toISOString()
         };
-        const savedRecord = await saveSharedItem(colName, newRecord, false);
-        const updaterMap = {
-          class: { list: classes, set: setClasses, key: 'classes' },
-          exam: { list: exams, set: setExams, key: 'exams' },
-          lesson: { list: lessons, set: setLessons, key: 'lessons' },
-          exercise: { list: exercises, set: setExercises, key: 'exercises' }
-        };
-        const target = updaterMap[modalType];
-        const nextList = [savedRecord, ...target.list];
-        target.set(nextList);
-        writeLocal(target.key, nextList);
+        await saveSharedItem(colName, newRecord, false);
         showToast('تمت الإضافة ونشر المحتوى للقسم بنجاح');
       }
 
@@ -1086,18 +969,6 @@ export default function App() {
         showToast('تم الحذف بنجاح');
       } else {
         await deleteSharedItem(confirmDelete.col, confirmDelete.id);
-        const updaterMap = {
-          classes: { list: classes, set: setClasses, key: 'classes' },
-          exams: { list: exams, set: setExams, key: 'exams' },
-          lessons: { list: lessons, set: setLessons, key: 'lessons' },
-          exercises: { list: exercises, set: setExercises, key: 'exercises' }
-        };
-        const target = updaterMap[confirmDelete.col];
-        if (target) {
-          const nextList = target.list.filter((it) => it.id !== confirmDelete.id);
-          target.set(nextList);
-          writeLocal(target.key, nextList);
-        }
         showToast('تم الحذف بنجاح');
       }
     } catch (err) {
@@ -1185,7 +1056,7 @@ export default function App() {
               <span>متوافق مع الهاتف والحاسوب</span>
               <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                متصل بالخادم
+                {hasFirebaseConfig ? 'متصل بالسحابة (Firestore)' : 'وضع محلي احتياطي'}
               </span>
             </div>
           </div>
@@ -1726,11 +1597,6 @@ export default function App() {
                 <div className="col-span-full bg-white p-12 rounded-3xl border border-slate-200/70 text-center">
                   <Calendar className="w-12 h-12 text-slate-300 mx-auto mb-3" />
                   <h3 className="font-bold text-slate-700 text-lg">لا توجد امتحانات مبرمجة حالياً</h3>
-                  <p className="text-slate-500 text-sm mt-1">
-                    {isTeacher
-                      ? 'اضغط على "إضافة امتحان" لبرمجة أول فرض أو امتحان لهذا القسم.'
-                      : 'ممتاز! ليس لديك أي امتحان مبرمج في قسمك حالياً.'}
-                  </p>
                 </div>
               ) : (
                 visibleExams.map((exam) => {
@@ -1841,9 +1707,6 @@ export default function App() {
                 <div className="col-span-full bg-white p-12 rounded-3xl border border-slate-200/70 text-center">
                   <BookOpen className="w-12 h-12 text-slate-300 mx-auto mb-3" />
                   <h3 className="font-bold text-slate-700 text-lg">لا توجد دروس منشورة</h3>
-                  <p className="text-slate-500 text-sm mt-1">
-                    لم يتم نشر أي درس مطابق لبحثك في هذا القسم بعد.
-                  </p>
                 </div>
               ) : (
                 visibleLessons.map((lesson) => (
@@ -1920,9 +1783,6 @@ export default function App() {
                 <div className="col-span-full bg-white p-12 rounded-3xl border border-slate-200/70 text-center">
                   <FileText className="w-12 h-12 text-slate-300 mx-auto mb-3" />
                   <h3 className="font-bold text-slate-700 text-lg">لا توجد تمارين حالياً</h3>
-                  <p className="text-slate-500 text-sm mt-1">
-                    لا توجد واجبات أو سلاسل تمارين مضافة لهذا القسم حالياً.
-                  </p>
                 </div>
               ) : (
                 visibleExercises.map((ex) => {
@@ -2242,8 +2102,124 @@ export default function App() {
                 </>
               )}
 
+              {modalType === 'exam' && (
+                <>
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-1">
+                      المادة
+                    </label>
+                    <select
+                      value={itemForm.subject || SUBJECTS[0]}
+                      onChange={(e) =>
+                        setItemForm({ ...itemForm, subject: e.target.value })
+                      }
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-medium"
+                    >
+                      {SUBJECTS.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-1">
+                      نوع الامتحان / الفرض
+                    </label>
+                    <select
+                      value={itemForm.type || EXAM_TYPES[0]}
+                      onChange={(e) =>
+                        setItemForm({ ...itemForm, type: e.target.value })
+                      }
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-medium"
+                    >
+                      {EXAM_TYPES.map((tp) => (
+                        <option key={tp} value={tp}>
+                          {tp}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-sm font-bold text-slate-700 mb-1">
+                        التاريخ
+                      </label>
+                      <input
+                        required
+                        type="date"
+                        value={itemForm.date || ''}
+                        onChange={(e) =>
+                          setItemForm({ ...itemForm, date: e.target.value })
+                        }
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-bold text-slate-700 mb-1">
+                        التوقيت
+                      </label>
+                      <input
+                        type="time"
+                        value={itemForm.time || ''}
+                        onChange={(e) =>
+                          setItemForm({ ...itemForm, time: e.target.value })
+                        }
+                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-1">
+                      القاعة / المكان
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="مثال: القاعة 08"
+                      value={itemForm.room || ''}
+                      onChange={(e) =>
+                        setItemForm({ ...itemForm, room: e.target.value })
+                      }
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-1">
+                      ملاحظات للتلاميذ
+                    </label>
+                    <textarea
+                      rows={3}
+                      placeholder="الدروس المشمولة أو المستلزمات الضرورية..."
+                      value={itemForm.notes || ''}
+                      onChange={(e) =>
+                        setItemForm({ ...itemForm, notes: e.target.value })
+                      }
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
+                    />
+                  </div>
+                </>
+              )}
+
               {modalType === 'lesson' && (
                 <>
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-1">
+                      المادة
+                    </label>
+                    <select
+                      value={itemForm.subject || SUBJECTS[0]}
+                      onChange={(e) =>
+                        setItemForm({ ...itemForm, subject: e.target.value })
+                      }
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-medium"
+                    >
+                      {SUBJECTS.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
                       عنوان الدرس
@@ -2293,6 +2269,24 @@ export default function App() {
 
               {modalType === 'exercise' && (
                 <>
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-1">
+                      المادة
+                    </label>
+                    <select
+                      value={itemForm.subject || SUBJECTS[0]}
+                      onChange={(e) =>
+                        setItemForm({ ...itemForm, subject: e.target.value })
+                      }
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-medium"
+                    >
+                      {SUBJECTS.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
                       عنوان التمرين أو السلسلة
