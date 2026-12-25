@@ -1,124 +1,154 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { initializeApp } from 'firebase/app';
-import {
-  getAuth,
-  signInAnonymously,
-  signInWithCustomToken,
-  onAuthStateChanged
-} from 'firebase/auth';
-import {
-  getFirestore,
-  collection,
-  doc,
-  addDoc,
-  deleteDoc,
-  setDoc,
-  onSnapshot,
-  getDocs
-} from 'firebase/firestore';
-import {
-  BookOpen,
-  FileText,
-  Calendar,
-  Users,
-  Plus,
-  Trash2,
-  Edit3,
-  LogOut,
-  Search,
-  Clock,
-  ExternalLink,
-  CheckCircle2,
-  AlertCircle,
-  LayoutDashboard,
-  Layers,
-  X,
-  Filter,
-  ChevronLeft,
-  School,
-  Globe,
-  Lock,
-  KeyRound,
-  Cloud
-} from 'lucide-react';
-
-// ============================================================================
-// باش الكونت والبيانات يبقاو خدامين فـ أي جهاز (تليفون / بيسي / متصفح آخر):
-// 1. صاوب مشروع فـ Firebase Console (console.firebase.google.com)
-// 2. فعّل Firestore Database و Authentication > Anonymous
-// 3. حط القيم ديالك هنا أو فـ Environment Variables ديال Vercel (VITE_FIREBASE_*)
-// ============================================================================
-const MANUAL_FIREBASE_CONFIG = {
-  apiKey: import.meta.env?.VITE_FIREBASE_API_KEY || '',
-  authDomain: import.meta.env?.VITE_FIREBASE_AUTH_DOMAIN || '',
-  projectId: import.meta.env?.VITE_FIREBASE_PROJECT_ID || '',
-  storageBucket: import.meta.env?.VITE_FIREBASE_STORAGE_BUCKET || '',
-  messagingSenderId: import.meta.env?.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
-  appId: import.meta.env?.VITE_FIREBASE_APP_ID || ''
-};
-
+// ... existing code ...
 const TRANSLATIONS = {
   ar: {
     brand: 'مِنَصَّةُ الْقِسْمِ',
-    teacherVer: 'نسخة الأستاذ',
-    studentVer: 'نسخة التلميذ',
-    heroTitle: 'تدبير ذكي للأقسام، الدروس، ومواعيد الامتحانات.',
-    heroDesc:
-      'منصة تعليمية مخصصة للأساتذة والتلاميذ بالمغرب. كل قسم معزول ببياناته الخاصة ليصل التلميذ لدروسه وتمارينه وامتحاناته مباشرة ودون تشويش.',
-    orLogin: 'تسجيل الدخول إلى المنصة',
+    brandSub: 'فضاء القسم الدراسي',
+    teacherVer: 'فضاء الأستاذ',
+    studentVer: 'فضاء التلميذ',
+    heroTitle: 'أقسامك، دروسك، وامتحاناتك فبلاصة وحدة.',
+    heroDesc: 'دخول مباشر وسريع لكل قسم على حدة.',
+    featIsolated: 'كل قسم معزول ومخصص لتلاميذه',
+    featSync: 'مزامنة مباشرة للدروس والامتحانات',
+    featDevices: 'يعمل على الهاتف والحاسوب',
+    cloudActive: 'متصل بالسحابة',
+    cloudLocal: 'وضع محلي',
+    cloudNotice: 'الوضع السحابي غير مفعّل؛ البيانات محفوظة على هذا الجهاز فقط.',
+    orLogin: 'تسجيل الدخول',
     fullName: 'الاسم الكامل',
+    namePlaceholderTeacher: 'مثال: ذ. يوسف العلوي',
+    namePlaceholderStudent: 'مثال: أمين التازي',
     emailOpt: 'البريد الإلكتروني (اختياري)',
-    enterTeacher: 'الدخول إلى لوحة الأستاذ',
-    enterStudent: 'الدخول إلى بوابة قسمي',
+    emailTeacherReq: 'البريد الإلكتروني',
+    enterTeacher: 'دخول فضاء الأستاذ',
+    enterStudent: 'دخول القسم',
     navOverview: 'الرئيسية',
     navExams: 'الامتحانات',
-    navExamsStudent: 'مواعيد الامتحانات',
+    navExamsStudent: 'الامتحانات',
     navLessons: 'الدروس',
     navExercises: 'التمارين',
     navClasses: 'الأقسام',
-    logout: 'تسجيل الخروج',
-    overviewTitle: 'لوحة التحكم العامة',
+    logout: 'خروج',
+    overviewTitle: 'لوحة التحكم',
     examsTitle: 'مواعيد الامتحانات',
     lessonsTitle: 'الدروس والملخصات',
     exercisesTitle: 'التمارين والتطبيقات',
-    classesTitle: 'إدارة الأقسام الدراسية',
+    classesTitle: 'إدارة الأقسام',
     allClasses: 'جميع الأقسام',
-    searchPlaceholder: 'ابحث بالعنوان، المادة، أو الملاحظات...',
+    searchPlaceholder: 'بحث بالعنوان، المادة، أو الملاحظات...',
     allSubjects: 'جميع المواد',
     addExam: 'إضافة امتحان',
     addLesson: 'إضافة درس',
     addExercise: 'إضافة تمرين',
-    wrongClassCode: 'كود القسم غير صحيح! لا يمكنك الدخول لقسم آخر.',
-    tabLogin: 'تسجيل الدخول',
-    tabRegister: 'إنشاء حساب أستاذ',
-    passwordLabel: 'الكود السري / كلمة المرور',
-    passwordPlaceholder: 'اختر كوداً سرياً خاصاً بك (4 حروف/أرقام على الأقل)',
-    classCodeLabel: 'كود القسم السري (يُعطى من طرف الأستاذ)',
+    addClass: 'إضافة قسم',
+    wrongClassCode: 'كود القسم غير صحيح.',
+    tabLogin: 'دخول',
+    tabRegister: 'حساب أستاذ جديد',
+    passwordLabel: 'الكود السري',
+    passwordPlaceholder: '4 رموز على الأقل',
+    passwordLoginPlaceholder: 'أدخل الكود السري',
+    classCodeLabel: 'كود القسم',
     classCodePlaceholder: 'أدخل كود القسم',
-    registerSuccess: 'تم إنشاء حسابك وحفظه بنجاح! يمكنك الآن إنشاء أقسامك وتحديد أكوادها.',
-    emailExists: 'هذا البريد الإلكتروني مسجل مسبقاً، المرجو تسجيل الدخول.',
-    wrongCredentials: 'البريد الإلكتروني أو الكود السري غير صحيح.'
+    cycleLabel: 'السلك الدراسي',
+    classSelectLabel: 'القسم / المجموعة',
+    noClassesInCycle: 'لا توجد أقسام في هذا السلك',
+    allCycles: 'الكل',
+    registerSuccess: 'تم إنشاء الحساب بنجاح.',
+    emailExists: 'هذا البريد الإلكتروني مسجل مسبقاً.',
+    wrongCredentials: 'البريد الإلكتروني أو الكود السري غير صحيح.',
+    welcomeTeacher: 'مرحباً',
+    welcomeStudent: 'أهلاً بك',
+    inClass: 'في قسم',
+    allClassesManage: 'جميع الأقسام',
+    studentClassPrefix: 'القسم:',
+    allClassesView: 'كل الأقسام',
+    selectedClassView: 'قسم محدد',
+    statClasses: 'الأقسام',
+    statExams: 'الامتحانات',
+    statLessons: 'الدروس',
+    statExercises: 'التمارين',
+    quickActions: 'إجراءات سريعة',
+    quickExam: 'إضافة امتحان',
+    quickLesson: 'إضافة درس',
+    quickExercise: 'إضافة تمرين',
+    quickClass: 'إضافة قسم',
+    noExams: 'لا توجد امتحانات حالياً',
+    noLessons: 'لا توجد دروس حالياً',
+    noExercises: 'لا توجد تمارين حالياً',
+    pastExam: 'منتهي',
+    todayExam: 'اليوم',
+    tomorrowExam: 'غداً',
+    inDaysExam: 'بعد {days} أيام',
+    timeUnspecified: 'غير محدد',
+    roomPrefix: 'القاعة:',
+    openAttachment: 'فتح المرفق',
+    textSummary: 'ملخص نصي',
+    dueDatePrefix: 'الأجل:',
+    downloadExercise: 'تحميل الملف',
+    notebookTask: 'إنجاز في الدفتر',
+    unspecifiedRoom: 'بدون قاعة',
+    viewClassContent: 'عرض المحتوى',
+    editBtn: 'تعديل',
+    deleteBtn: 'حذف',
+    modalEditTitle: 'تعديل',
+    modalCreateTitle: 'إضافة',
+    typeClass: 'قسم دراسي',
+    typeExam: 'امتحان',
+    typeLesson: 'درس',
+    typeExercise: 'تمرين',
+    targetClass: 'القسم',
+    cycleField: 'السلك',
+    classNameField: 'اسم القسم أو الفوج',
+    classLevelField: 'المستوى / الشعبة',
+    roomField: 'القاعة',
+    accessCodeField: 'كود القسم',
+    subjectField: 'المادة',
+    examTypeField: 'نوع الامتحان',
+    dateField: 'التاريخ',
+    timeField: 'التوقيت',
+    notesField: 'ملاحظات',
+    lessonTitleField: 'عنوان الدرس',
+    lessonDescField: 'ملخص الدرس',
+    linkField: 'رابط خارجي (اختياري)',
+    exerciseTitleField: 'عنوان التمرين',
+    dueDateField: 'آخر أجل',
+    instructionsField: 'التعليمات',
+    cancelBtn: 'إلغاء',
+    savingBtn: 'جاري الحفظ...',
+    saveChangesBtn: 'حفظ التعديلات',
+    publishBtn: 'حفظ ونشر',
+    confirmDeleteTitle: 'تأكيد الحذف',
+    confirmDeleteMsg: 'هل تريد حذف «{title}»؟',
+    confirmDeleteYes: 'حذف'
   },
   fr: {
     brand: 'Minassat AlQism',
-    teacherVer: 'Espace Enseignant',
+    brandSub: 'Espace de classe',
+    teacherVer: 'Espace Professeur',
     studentVer: 'Espace Élève',
-    heroTitle: 'Gestion intelligente des classes, cours et examens.',
-    heroDesc:
-      'Plateforme éducative dédiée aux professeurs et élèves/stagiaires au Maroc. Chaque classe est isolée pour un accès direct sans distraction.',
-    orLogin: 'Connexion à la plateforme',
+    heroTitle: 'Vos classes, cours et examens au même endroit.',
+    heroDesc: 'Accès direct et dédié à chaque classe.',
+    featIsolated: 'Chaque classe est isolée pour ses élèves',
+    featSync: 'Synchronisation instantanée des cours et examens',
+    featDevices: 'Compatible mobile et ordinateur',
+    cloudActive: 'Cloud actif',
+    cloudLocal: 'Mode local',
+    cloudNotice: 'Le cloud n’est pas actif ; les données restent sur cet appareil.',
+    orLogin: 'Connexion',
     fullName: 'Nom complet',
-    emailOpt: 'Adresse e-mail (optionnel)',
-    enterTeacher: 'Accéder au tableau de bord',
-    enterStudent: 'Accéder à ma classe',
+    namePlaceholderTeacher: 'Ex. : Pr. Youssef Alaoui',
+    namePlaceholderStudent: 'Ex. : Amine Tazi',
+    emailOpt: 'E-mail (optionnel)',
+    emailTeacherReq: 'Adresse e-mail',
+    enterTeacher: 'Accéder à l’espace prof',
+    enterStudent: 'Accéder à la classe',
     navOverview: 'Accueil',
     navExams: 'Examens',
-    navExamsStudent: 'Calendrier Examens',
+    navExamsStudent: 'Examens',
     navLessons: 'Cours',
     navExercises: 'Exercices',
     navClasses: 'Classes',
     logout: 'Déconnexion',
-    overviewTitle: 'Tableau de bord général',
+    overviewTitle: 'Tableau de bord',
     examsTitle: 'Calendrier des examens',
     lessonsTitle: 'Cours et résumés',
     exercisesTitle: 'Exercices et devoirs',
@@ -129,91 +159,209 @@ const TRANSLATIONS = {
     addExam: 'Ajouter un examen',
     addLesson: 'Ajouter un cours',
     addExercise: 'Ajouter un exercice',
-    wrongClassCode: 'Code de classe incorrect ! Accès refusé.',
+    addClass: 'Ajouter une classe',
+    wrongClassCode: 'Code de classe incorrect.',
     tabLogin: 'Connexion',
-    tabRegister: 'Créer un compte Prof',
-    passwordLabel: 'Code secret / Mot de passe',
-    passwordPlaceholder: 'Choisissez un code secret (min. 4 caractères)',
-    classCodeLabel: 'Code secret de la classe',
+    tabRegister: 'Nouveau compte prof',
+    passwordLabel: 'Code secret',
+    passwordPlaceholder: '4 caractères minimum',
+    passwordLoginPlaceholder: 'Entrez votre code secret',
+    classCodeLabel: 'Code de la classe',
     classCodePlaceholder: 'Entrez le code de la classe',
-    registerSuccess: 'Compte créé avec succès ! Vous pouvez créer vos classes.',
-    emailExists: 'Cet e-mail est déjà utilisé, veuillez vous connecter.',
-    wrongCredentials: 'E-mail ou code secret incorrect.'
+    cycleLabel: 'Cycle / Niveau',
+    classSelectLabel: 'Classe / Groupe',
+    noClassesInCycle: 'Aucune classe dans ce cycle',
+    allCycles: 'Tous',
+    registerSuccess: 'Compte créé avec succès.',
+    emailExists: 'Cet e-mail est déjà utilisé.',
+    wrongCredentials: 'E-mail ou code secret incorrect.',
+    welcomeTeacher: 'Bienvenue',
+    welcomeStudent: 'Bonjour',
+    inClass: 'dans',
+    allClassesManage: 'Toutes les classes',
+    studentClassPrefix: 'Classe :',
+    allClassesView: 'Toutes les classes',
+    selectedClassView: 'Classe sélectionnée',
+    statClasses: 'Classes',
+    statExams: 'Examens',
+    statLessons: 'Cours',
+    statExercises: 'Exercices',
+    quickActions: 'Actions rapides',
+    quickExam: 'Ajouter examen',
+    quickLesson: 'Ajouter cours',
+    quickExercise: 'Ajouter exercice',
+    quickClass: 'Ajouter classe',
+    noExams: 'Aucun examen programmé',
+    noLessons: 'Aucun cours publié',
+    noExercises: 'Aucun exercice disponible',
+    pastExam: 'Passé',
+    todayExam: 'Aujourd’hui',
+    tomorrowExam: 'Demain',
+    inDaysExam: 'Dans {days} j',
+    timeUnspecified: 'Non précisée',
+    roomPrefix: 'Salle :',
+    openAttachment: 'Ouvrir le lien',
+    textSummary: 'Résumé texte',
+    dueDatePrefix: 'Échéance :',
+    downloadExercise: 'Télécharger',
+    notebookTask: 'À faire sur cahier',
+    unspecifiedRoom: 'Sans salle',
+    viewClassContent: 'Voir le contenu',
+    editBtn: 'Modifier',
+    deleteBtn: 'Supprimer',
+    modalEditTitle: 'Modifier',
+    modalCreateTitle: 'Ajouter',
+    typeClass: 'Classe',
+    typeExam: 'Examen',
+    typeLesson: 'Cours',
+    typeExercise: 'Exercice',
+    targetClass: 'Classe',
+    cycleField: 'Cycle',
+    classNameField: 'Nom de la classe / groupe',
+    classLevelField: 'Niveau / Filière',
+    roomField: 'Salle',
+    accessCodeField: 'Code d’accès',
+    subjectField: 'Matière',
+    examTypeField: 'Type d’examen',
+    dateField: 'Date',
+    timeField: 'Heure',
+    notesField: 'Notes',
+    lessonTitleField: 'Titre du cours',
+    lessonDescField: 'Résumé du cours',
+    linkField: 'Lien externe (optionnel)',
+    exerciseTitleField: 'Titre de l’exercice',
+    dueDateField: 'Date limite',
+    instructionsField: 'Consignes',
+    cancelBtn: 'Annuler',
+    savingBtn: 'Enregistrement...',
+    saveChangesBtn: 'Enregistrer',
+    publishBtn: 'Publier',
+    confirmDeleteTitle: 'Confirmer la suppression',
+    confirmDeleteMsg: 'Supprimer « {title} » ?',
+    confirmDeleteYes: 'Supprimer'
+  },
+  en: {
+    brand: 'Minassat AlQism',
+    brandSub: 'Classroom Portal',
+    teacherVer: 'Teacher Space',
+    studentVer: 'Student Space',
+    heroTitle: 'Your classes, lessons, and exams in one place.',
+    heroDesc: 'Fast, direct access for every class.',
+    featIsolated: 'Each class is isolated for its students',
+    featSync: 'Instant updates for lessons and exams',
+    featDevices: 'Works on phone and computer',
+    cloudActive: 'Cloud synced',
+    cloudLocal: 'Local mode',
+    cloudNotice: 'Cloud sync is off; data stays on this device only.',
+    orLogin: 'Sign in',
+    fullName: 'Full name',
+    namePlaceholderTeacher: 'e.g. Prof. Youssef Alaoui',
+    namePlaceholderStudent: 'e.g. Amine Tazi',
+    emailOpt: 'Email (optional)',
+    emailTeacherReq: 'Email address',
+    enterTeacher: 'Enter Teacher Space',
+    enterStudent: 'Enter Class',
+    navOverview: 'Overview',
+    navExams: 'Exams',
+    navExamsStudent: 'Exams',
+    navLessons: 'Lessons',
+    navExercises: 'Exercises',
+    navClasses: 'Classes',
+    logout: 'Sign out',
+    overviewTitle: 'Dashboard',
+    examsTitle: 'Exam Schedule',
+    lessonsTitle: 'Lessons & Notes',
+    exercisesTitle: 'Exercises & Tasks',
+    classesTitle: 'Manage Classes',
+    allClasses: 'All classes',
+    searchPlaceholder: 'Search by title, subject, or notes...',
+    allSubjects: 'All subjects',
+    addExam: 'Add Exam',
+    addLesson: 'Add Lesson',
+    addExercise: 'Add Exercise',
+    addClass: 'Add Class',
+    wrongClassCode: 'Invalid class code.',
+    tabLogin: 'Sign in',
+    tabRegister: 'New Teacher Account',
+    passwordLabel: 'Secret code',
+    passwordPlaceholder: 'At least 4 characters',
+    passwordLoginPlaceholder: 'Enter secret code',
+    classCodeLabel: 'Class code',
+    classCodePlaceholder: 'Enter class code',
+    cycleLabel: 'Education level',
+    classSelectLabel: 'Class / Group',
+    noClassesInCycle: 'No classes in this level',
+    allCycles: 'All',
+    registerSuccess: 'Account created successfully.',
+    emailExists: 'This email is already registered.',
+    wrongCredentials: 'Invalid email or secret code.',
+    welcomeTeacher: 'Welcome',
+    welcomeStudent: 'Hello',
+    inClass: 'in',
+    allClassesManage: 'All classes',
+    studentClassPrefix: 'Class:',
+    allClassesView: 'All classes',
+    selectedClassView: 'Selected class',
+    statClasses: 'Classes',
+    statExams: 'Exams',
+    statLessons: 'Lessons',
+    statExercises: 'Exercises',
+    quickActions: 'Quick actions',
+    quickExam: 'Add exam',
+    quickLesson: 'Add lesson',
+    quickExercise: 'Add exercise',
+    quickClass: 'Add class',
+    noExams: 'No exams scheduled',
+    noLessons: 'No lessons published',
+    noExercises: 'No exercises available',
+    pastExam: 'Past',
+    todayExam: 'Today',
+    tomorrowExam: 'Tomorrow',
+    inDaysExam: 'In {days} days',
+    timeUnspecified: 'Not set',
+    roomPrefix: 'Room:',
+    openAttachment: 'Open link',
+    textSummary: 'Text note',
+    dueDatePrefix: 'Due:',
+    downloadExercise: 'Open file',
+    notebookTask: 'Notebook task',
+    unspecifiedRoom: 'No room',
+    viewClassContent: 'View content',
+    editBtn: 'Edit',
+    deleteBtn: 'Delete',
+    modalEditTitle: 'Edit',
+    modalCreateTitle: 'Add',
+    typeClass: 'Class',
+    typeExam: 'Exam',
+    typeLesson: 'Lesson',
+    typeExercise: 'Exercise',
+    targetClass: 'Class',
+    cycleField: 'Level',
+    classNameField: 'Class / Group name',
+    classLevelField: 'Track / Level',
+    roomField: 'Room',
+    accessCodeField: 'Access code',
+    subjectField: 'Subject',
+    examTypeField: 'Exam type',
+    dateField: 'Date',
+    timeField: 'Time',
+    notesField: 'Notes',
+    lessonTitleField: 'Lesson title',
+    lessonDescField: 'Lesson summary',
+    linkField: 'External link (optional)',
+    exerciseTitleField: 'Exercise title',
+    dueDateField: 'Due date',
+    instructionsField: 'Instructions',
+    cancelBtn: 'Cancel',
+    savingBtn: 'Saving...',
+    saveChangesBtn: 'Save changes',
+    publishBtn: 'Save & Publish',
+    confirmDeleteTitle: 'Confirm deletion',
+    confirmDeleteMsg: 'Delete "{title}"?',
+    confirmDeleteYes: 'Delete'
   }
 };
-
-const resolvedFirebaseConfig =
-  typeof __firebase_config !== 'undefined' && Boolean(__firebase_config)
-    ? JSON.parse(__firebase_config)
-    : MANUAL_FIREBASE_CONFIG.apiKey && MANUAL_FIREBASE_CONFIG.projectId
-    ? MANUAL_FIREBASE_CONFIG
-    : null;
-
-const hasFirebaseConfig = Boolean(resolvedFirebaseConfig);
-const app = hasFirebaseConfig ? initializeApp(resolvedFirebaseConfig) : null;
-const auth = hasFirebaseConfig ? getAuth(app) : null;
-const db = hasFirebaseConfig ? getFirestore(app) : null;
-const appId = typeof __app_id !== 'undefined' ? __app_id : 'minassat-alqism-app';
-
-const getPublicCol = (colName) =>
-  collection(db, 'artifacts', appId, 'public', 'data', colName);
-const getPublicDoc = (colName, id) =>
-  doc(db, 'artifacts', appId, 'public', 'data', colName, id);
-
-const readLocal = (key, fallback) => {
-  try {
-    const raw = localStorage.getItem(`${appId}_${key}`);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
-const writeLocal = (key, value) => {
-  try {
-    localStorage.setItem(`${appId}_${key}`, JSON.stringify(value));
-  } catch {
-    // تجاهل أخطاء التخزين إن وجدت
-  }
-};
-
-const fetchSharedCollection = async (colName, fallbackList) => {
-  if (!hasFirebaseConfig || !db) {
-    return readLocal(colName, fallbackList);
-  }
-  try {
-    const snap = await getDocs(getPublicCol(colName));
-    if (snap.empty) {
-      return fallbackList;
-    }
-    const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    writeLocal(colName, items);
-    return items;
-  } catch (err) {
-    console.warn(`Fallback to local for ${colName}:`, err);
-    return readLocal(colName, fallbackList);
-  }
-};
-
-const saveSharedItem = async (colName, item, isEdit = false) => {
-  if (hasFirebaseConfig && db) {
-    if (isEdit && item.id) {
-      await setDoc(getPublicDoc(colName, item.id), item, { merge: true });
-      return item;
-    }
-    const { id: _ignoredId, ...cleanItem } = item;
-    const docRef = await addDoc(getPublicCol(colName), cleanItem);
-    return { ...cleanItem, id: docRef.id };
-  }
-  return item;
-};
-
-const deleteSharedItem = async (colName, id) => {
-  if (hasFirebaseConfig && db && id) {
-    await deleteDoc(getPublicDoc(colName, id));
-  }
-};
-
+// ... existing code ...
 const EDUCATION_CYCLES = [
   'الكل',
   'التعليم الابتدائي',
@@ -222,63 +370,140 @@ const EDUCATION_CYCLES = [
   'التكوين المهني (OFPPT)'
 ];
 
-const SEED_CLASSES = [
-  { name: '6ème AEP - الفوج 1', level: 'السادس ابتدائي', cycle: 'التعليم الابتدائي', room: 'القاعة 03', accessCode: 'AEP6' },
-  { name: '3ème AC - القسم 2', level: 'الثالثة إعدادي (مسلك عام/دولي)', cycle: 'التعليم الإعدادي', room: 'القاعة 06', accessCode: 'AC32' },
-  { name: 'TC Scientifique 1', level: 'الجذع المشترك العلمي', cycle: 'التعليم الثانوي التأهيلي', room: 'القاعة 08', accessCode: 'TCS1' },
-  { name: '1ère Bac SM-A', level: 'الأولى باكالوريا علوم رياضية', cycle: 'التعليم الثانوي التأهيلي', room: 'القاعة 12', accessCode: 'B1SM' },
-  { name: '2ème Bac PC-B', level: 'الثانية باكالوريا علوم فيزيائية', cycle: 'التعليم الثانوي التأهيلي', room: 'القاعة 05', accessCode: 'B2PC' },
-  { name: 'DEV101 - OFPPT', level: 'Développement Digital (TS)', cycle: 'التكوين المهني (OFPPT)', room: 'مختبر المعلوميات 01', accessCode: 'DEV1' },
-  { name: 'GE102 - OFPPT', level: 'Gestion des Entreprises (TS)', cycle: 'التكوين المهني (OFPPT)', room: 'القاعة 10', accessCode: 'GE12' },
-  { name: 'ESA201 - OFPPT', level: 'Électromécanique des Systèmes (T)', cycle: 'التكوين المهني (OFPPT)', room: 'الورشة 02', accessCode: 'ESA2' }
-];
+const CYCLE_LABELS = {
+  الكل: { ar: 'الكل', fr: 'Tous', en: 'All' },
+  'التعليم الابتدائي': { ar: 'التعليم الابتدائي', fr: 'Primaire', en: 'Primary' },
+  'التعليم الإعدادي': { ar: 'التعليم الإعدادي', fr: 'Collège', en: 'Middle School' },
+  'التعليم الثانوي التأهيلي': {
+    ar: 'التعليم الثانوي التأهيلي',
+    fr: 'Lycée qualifiant',
+    en: 'High School'
+  },
+  'التكوين المهني (OFPPT)': {
+    ar: 'التكوين المهني (OFPPT)',
+    fr: 'Formation Pro (OFPPT)',
+    en: 'Vocational (OFPPT)'
+  }
+};
 
-const SUBJECTS = [
-  'الرياضيات',
-  'الفيزياء والكيمياء',
-  'علوم الحياة والأرض',
-  'المعلوميات',
-  'اللغة العربية',
-  'اللغة الفرنسية',
-  'اللغة الإنجليزية',
-  'الاجتماعيات',
-  'التربية الإسلامية',
-  'الفلسفة',
-  'النشاط العلمي',
-  'Algorithme & Programmation',
-  'Développement Web (HTML/CSS/JS)',
-  'Bases de données (SQL)',
-  'Comptabilité Générale',
-  'Management & Économie',
-  'Bureautique & Soft Skills',
-  'Électricité Industrielle',
-  'Maintenance & Réseaux'
-];
+const SUBJECT_LABELS = {
+  الرياضيات: { ar: 'الرياضيات', fr: 'Mathématiques', en: 'Mathematics' },
+  'الفيزياء والكيمياء': {
+    ar: 'الفيزياء والكيمياء',
+    fr: 'Physique-Chimie',
+    en: 'Physics & Chemistry'
+  },
+  'علوم الحياة والأرض': {
+    ar: 'علوم الحياة والأرض',
+    fr: 'SVT',
+    en: 'Life & Earth Sciences'
+  },
+  المعلوميات: { ar: 'المعلوميات', fr: 'Informatique', en: 'Computer Science' },
+  'اللغة العربية': { ar: 'اللغة العربية', fr: 'Langue arabe', en: 'Arabic' },
+  'اللغة الفرنسية': { ar: 'اللغة الفرنسية', fr: 'Langue française', en: 'French' },
+  'اللغة الإنجليزية': { ar: 'اللغة الإنجليزية', fr: 'Langue anglaise', en: 'English' },
+  الاجتماعيات: { ar: 'الاجتماعيات', fr: 'Histoire-Géographie', en: 'History & Geography' },
+  'التربية الإسلامية': {
+    ar: 'التربية الإسلامية',
+    fr: 'Éducation islamique',
+    en: 'Islamic Studies'
+  },
+  الفلسفة: { ar: 'الفلسفة', fr: 'Philosophie', en: 'Philosophy' },
+  'النشاط العلمي': { ar: 'النشاط العلمي', fr: 'Éveil scientifique', en: 'Science' },
+  'Algorithme & Programmation': {
+    ar: 'الخوارزميات والبرمجة',
+    fr: 'Algorithme & Programmation',
+    en: 'Algorithms & Programming'
+  },
+  'Développement Web (HTML/CSS/JS)': {
+    ar: 'تطوير الويب',
+    fr: 'Développement Web',
+    en: 'Web Development'
+  },
+  'Bases de données (SQL)': {
+    ar: 'قواعد البيانات',
+    fr: 'Bases de données (SQL)',
+    en: 'Databases (SQL)'
+  },
+  'Comptabilité Générale': {
+    ar: 'المحاسبة العامة',
+    fr: 'Comptabilité Générale',
+    en: 'General Accounting'
+  },
+  'Management & Économie': {
+    ar: 'التدبير والاقتصاد',
+    fr: 'Management & Économie',
+    en: 'Management & Economics'
+  },
+  'Bureautique & Soft Skills': {
+    ar: 'المكتبيات والمهارات الذاتية',
+    fr: 'Bureautique & Soft Skills',
+    en: 'Office & Soft Skills'
+  },
+  'Électricité Industrielle': {
+    ar: 'الكهرباء الصناعية',
+    fr: 'Électricité Industrielle',
+    en: 'Industrial Electricity'
+  },
+  'Maintenance & Réseaux': {
+    ar: 'الصيانة والشبكات',
+    fr: 'Maintenance & Réseaux',
+    en: 'Maintenance & Networks'
+  }
+};
 
-const EXAM_TYPES = [
-  'فرض محروس رقم 1',
-  'فرض محروس رقم 2',
-  'فرض محروس رقم 3',
-  'امتحان محلي / جهوي',
-  'مراقبة مستمرة (CC - OFPPT)',
-  'امتحان نهاية الوحدة (EFM - OFPPT)',
-  'امتحان تجريبي',
-  'اختبار تطبيقي / شفوي'
-];
-
-function getDaysRemaining(dateStr) {
-  if (!dateStr) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const target = new Date(dateStr + 'T00:00:00');
-  const diffTime = target.getTime() - today.getTime();
-  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-}
-
-function formatArabicDate(dateStr) {
-  if (!dateStr) return 'غير محدد';
+const EXAM_TYPE_LABELS = {
+  'فرض محروس رقم 1': {
+    ar: 'فرض محروس رقم 1',
+    fr: 'Contrôle continu 1',
+    en: 'Test 1'
+  },
+  'فرض محروس رقم 2': {
+    ar: 'فرض محروس رقم 2',
+    fr: 'Contrôle continu 2',
+    en: 'Test 2'
+  },
+  'فرض محروس رقم 3': {
+    ar: 'فرض محروس رقم 3',
+    fr: 'Contrôle continu 3',
+    en: 'Test 3'
+  },
+  'امتحان محلي / جهوي': {
+    ar: 'امتحان محلي / جهوي',
+    fr: 'Examen local / régional',
+    en: 'Local / Regional Exam'
+  },
+  'مراقبة مستمرة (CC - OFPPT)': {
+    ar: 'مراقبة مستمرة (CC)',
+    fr: 'Contrôle Continu (CC)',
+    en: 'Continuous Assessment (CC)'
+  },
+  'امتحان نهاية الوحدة (EFM - OFPPT)': {
+    ar: 'امتحان نهاية الوحدة (EFM)',
+    fr: 'Examen Fin de Module (EFM)',
+    en: 'End of Module Exam (EFM)'
+  },
+  'امتحان تجريبي': {
+    ar: 'امتحان تجريبي',
+    fr: 'Examen blanc',
+    en: 'Mock Exam'
+  },
+  'اختبار تطبيقي / شفوي': {
+    ar: 'اختبار تطبيقي / شفوي',
+    fr: 'Test pratique / oral',
+    en: 'Practical / Oral Test'
+  }
+};
+// ... existing code ...
+function formatArabicDate(dateStr, localeLang = 'ar') {
+  if (!dateStr) return localeLang === 'fr' ? 'Non précisée' : localeLang === 'en' ? 'Not set' : 'غير محدد';
   try {
-    return new Date(dateStr + 'T00:00:00').toLocaleDateString('ar-MA', {
+    const localeMap = {
+      ar: 'ar-MA',
+      fr: 'fr-FR',
+      en: 'en-US'
+    };
+    return new Date(dateStr + 'T00:00:00').toLocaleDateString(localeMap[localeLang] || 'ar-MA', {
       weekday: 'short',
       year: 'numeric',
       month: 'short',
@@ -288,651 +513,32 @@ function formatArabicDate(dateStr) {
     return dateStr;
   }
 }
-
-function addDaysISO(days) {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().split('T')[0];
-}
-
-const LOCAL_SEED_CLASSES = SEED_CLASSES.map((c, idx) => ({
-  id: `cls-${idx + 1}`,
-  ...c,
-  createdAt: new Date().toISOString()
-}));
-
-const LOCAL_SEED_EXAMS = [
-  {
-    id: 'exam-1',
-    classId: 'cls-1',
-    className: LOCAL_SEED_CLASSES[0].name,
-    subject: 'الرياضيات',
-    type: 'فرض محروس رقم 1',
-    date: addDaysISO(4),
-    time: '08:30',
-    room: 'القاعة 12',
-    notes: 'يرجى إحضار الآلة الحاسبة غير المبرمجة ومراجعة درس الدوال العددية.',
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'exam-2',
-    classId: 'cls-1',
-    className: LOCAL_SEED_CLASSES[0].name,
-    subject: 'الفيزياء والكيمياء',
-    type: 'امتحان تطبيقي',
-    date: addDaysISO(9),
-    time: '14:30',
-    room: 'مختبر الفيزياء 1',
-    notes: 'تطبيق حول الدارات الكهربائية وقانون أوم.',
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'exam-3',
-    classId: 'cls-2',
-    className: LOCAL_SEED_CLASSES[1].name,
-    subject: 'علوم الحياة والأرض',
-    type: 'فرض محروس رقم 2',
-    date: addDaysISO(6),
-    time: '10:00',
-    room: 'القاعة 05',
-    notes: 'يشمل وحدة استهلاك المادة العضوية وتدفق الطاقة.',
-    createdAt: new Date().toISOString()
-  }
-];
-
-const LOCAL_SEED_LESSONS = [
-  {
-    id: 'lesson-1',
-    classId: 'cls-1',
-    className: LOCAL_SEED_CLASSES[0].name,
-    subject: 'الرياضيات',
-    title: 'النهايات والاتصال (Les limites et continuité)',
-    description:
-      'ملخص شامل لقواعد حساب النهايات، إزالة الأشكال غير المحددة، ومبرهنة القيم الوسيطية مع أمثلة محلولة.',
-    link: 'https://www.alloschool.com',
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'lesson-2',
-    classId: 'cls-1',
-    className: LOCAL_SEED_CLASSES[0].name,
-    subject: 'اللغة الفرنسية',
-    title: 'Étude du roman à thèse : Le Dernier Jour d’un Condamné',
-    description:
-      'Analyse des champs lexicaux, des figures de style et de l’argumentation contre la peine de mort.',
-    link: '',
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'lesson-3',
-    classId: 'cls-2',
-    className: LOCAL_SEED_CLASSES[1].name,
-    subject: 'الفيزياء والكيمياء',
-    title: 'الموجات الميكانيكية المتوالية',
-    description:
-      'تعريف الموجة، سرعة الانتشار، والتأخر الزمني مع سلسلة من التطبيقات المباشرة.',
-    link: '',
-    createdAt: new Date().toISOString()
-  }
-];
-
-const LOCAL_SEED_EXERCISES = [
-  {
-    id: 'ex-1',
-    classId: 'cls-1',
-    className: LOCAL_SEED_CLASSES[0].name,
-    subject: 'الرياضيات',
-    title: 'سلسلة تمارين رقم 3 : الدوال اللوغاريتمية',
-    instructions:
-      'إنجاز التمارين من 1 إلى 5 في دفتر المنزل. التركيز على مجموعة التعريف وحساب النهايات.',
-    dueDate: addDaysISO(3),
-    link: '',
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'ex-2',
-    classId: 'cls-2',
-    className: LOCAL_SEED_CLASSES[1].name,
-    subject: 'الرياضيات',
-    title: 'تمرين تطبيقي في الأعداد العقدية',
-    instructions:
-      'حل المعادلات من الدرجة الثانية في المجموعة C وتحديد الشكل المثلثي.',
-    dueDate: addDaysISO(5),
-    link: '',
-    createdAt: new Date().toISOString()
-  }
-];
-
+// ... existing code ...
 export default function App() {
   const [lang, setLang] = useState('ar');
   const t = TRANSLATIONS[lang];
-  const toggleLang = () => setLang((prev) => (prev === 'ar' ? 'fr' : 'ar'));
+  const isRtl = lang === 'ar';
+  const cycleLang = () =>
+    setLang((prev) => (prev === 'ar' ? 'fr' : prev === 'fr' ? 'en' : 'ar'));
 
-  const [fbUser, setFbUser] = useState(null);
-  const [authReady, setAuthReady] = useState(false);
-
-  const [profile, setProfile] = useState(null);
-  const [authMode, setAuthMode] = useState('login');
-  const [selectedRole, setSelectedRole] = useState('student');
-
-  const [formName, setFormName] = useState('');
-  const [formEmail, setFormEmail] = useState('');
-  const [formCycle, setFormCycle] = useState('الكل');
-  const [formClassId, setFormClassId] = useState('');
-  const [formAccessCode, setFormAccessCode] = useState('');
-  const [formError, setFormError] = useState('');
-
-  const [classes, setClasses] = useState([]);
-  const [exams, setExams] = useState([]);
-  const [lessons, setLessons] = useState([]);
-  const [exercises, setExercises] = useState([]);
-  const [teachers, setTeachers] = useState(() =>
-    readLocal('teachers', [
-      {
-        id: 'teacher-demo-1',
-        name: 'ذ. محمد العمراني',
-        email: 'prof.elamrani@edu.ma',
-        pin: '2026'
-      }
-    ])
-  );
-
-  const [activeTab, setActiveTab] = useState('overview');
-  const [teacherClassId, setTeacherClassId] = useState('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [subjectFilter, setSubjectFilter] = useState('ALL');
-
-  const [modalOpen, setModalOpen] = useState(false);
-  const [modalType, setModalType] = useState(null);
-  const [editingItem, setEditingItem] = useState(null);
-  const [itemForm, setItemForm] = useState({});
-  const [saving, setSaving] = useState(false);
-
-  const [confirmDelete, setConfirmDelete] = useState(null);
-  const [toast, setToast] = useState(null);
-
-  const showToast = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => {
-      setToast(null);
-    }, 3200);
-  };
-
-  useEffect(() => {
-    let isMounted = true;
-
-    const loadAllSharedData = async (isCloudUser = false) => {
-      const seededClasses = readLocal('classes', LOCAL_SEED_CLASSES);
-      const seededExams = readLocal('exams', LOCAL_SEED_EXAMS);
-      const seededLessons = readLocal('lessons', LOCAL_SEED_LESSONS);
-      const seededExercises = readLocal('exercises', LOCAL_SEED_EXERCISES);
-      const defaultTeachers = [
-        {
-          id: 'teacher-demo-1',
-          name: 'ذ. محمد العمراني',
-          email: 'prof.elamrani@edu.ma',
-          pin: '2026'
-        }
-      ];
-
-      if (!readLocal('classes', null)) writeLocal('classes', seededClasses);
-      if (!readLocal('exams', null)) writeLocal('exams', seededExams);
-      if (!readLocal('lessons', null)) writeLocal('lessons', seededLessons);
-      if (!readLocal('exercises', null)) writeLocal('exercises', seededExercises);
-      if (!readLocal('teachers', null)) writeLocal('teachers', defaultTeachers);
-
-      const [cloudClasses, cloudExams, cloudLessons, cloudExercises, cloudTeachers] =
-        await Promise.all([
-          fetchSharedCollection('classes', seededClasses),
-          fetchSharedCollection('exams', seededExams),
-          fetchSharedCollection('lessons', seededLessons),
-          fetchSharedCollection('exercises', seededExercises),
-          fetchSharedCollection('teachers', defaultTeachers)
-        ]);
-
-      if (!isMounted) return;
-
-      setClasses(cloudClasses);
-      setExams(cloudExams);
-      setLessons(cloudLessons);
-      setExercises(cloudExercises);
-      setTeachers(cloudTeachers);
-
-      if (cloudClasses.length > 0) {
-        setFormClassId((prev) => prev || cloudClasses[0].id);
-      }
-      if (!isCloudUser) {
-        setFbUser({ uid: 'shared-guest', isLocal: true });
-      }
-      setAuthReady(true);
-    };
-
-    if (!hasFirebaseConfig || !auth) {
-      loadAllSharedData(false);
-      return () => {
-        isMounted = false;
-      };
-    }
-
-    const initAuth = async () => {
-      try {
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-      } catch (err) {
-        console.warn('Firebase auth fallback to shared local mode:', err);
-        loadAllSharedData(false);
-      }
-    };
-
-    initAuth();
-
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (!isMounted) return;
-      if (user) {
-        setFbUser(user);
-        loadAllSharedData(true);
-      }
-    });
-
-    return () => {
-      isMounted = false;
-      unsubscribe();
-    };
-  }, []);
-
-  const seedInitialDataIfEmpty = async () => {
-    if (!db || !fbUser || fbUser.isLocal) return;
-    try {
-      const existingClasses = await getDocs(getPublicCol('classes'));
-      if (!existingClasses.empty) return;
-
-      const createdClasses = [];
-      for (const cls of SEED_CLASSES) {
-        const docRef = await addDoc(getPublicCol('classes'), {
-          ...cls,
-          createdAt: new Date().toISOString()
-        });
-        createdClasses.push({ id: docRef.id, ...cls });
-      }
-
-      if (createdClasses.length > 0) {
-        const firstClass = createdClasses[0];
-        const secondClass = createdClasses[1] || firstClass;
-
-        await addDoc(getPublicCol('exams'), {
-          classId: firstClass.id,
-          className: firstClass.name,
-          subject: 'الرياضيات',
-          type: 'فرض محروس رقم 1',
-          date: addDaysISO(4),
-          time: '08:30',
-          room: 'القاعة 12',
-          notes: 'يرجى إحضار الآلة الحاسبة غير المبرمجة ومراجعة درس الدوال العددية.',
-          createdAt: new Date().toISOString()
-        });
-
-        await addDoc(getPublicCol('lessons'), {
-          classId: firstClass.id,
-          className: firstClass.name,
-          subject: 'الرياضيات',
-          title: 'النهايات والاتصال (Les limites et continuité)',
-          description:
-            'ملخص شامل لقواعد حساب النهايات، إزالة الأشكال غير المحددة، ومبرهنة القيم الوسيطية مع أمثلة محلولة.',
-          link: 'https://www.alloschool.com',
-          createdAt: new Date().toISOString()
-        });
-
-        await addDoc(getPublicCol('exercises'), {
-          classId: secondClass.id,
-          className: secondClass.name,
-          subject: 'علوم الحياة والأرض',
-          title: 'سلسلة تمارين تطبيقية',
-          instructions: 'إنجاز التمارين في الدفتر قبل الحصة المقبلة.',
-          dueDate: addDaysISO(5),
-          link: '',
-          createdAt: new Date().toISOString()
-        });
-      }
-    } catch (err) {
-      console.error('Error seeding initial data:', err);
-    }
-  };
-
-  useEffect(() => {
-    if (!fbUser || !hasFirebaseConfig || !db || fbUser.isLocal) return;
-
-    seedInitialDataIfEmpty();
-
-    const unsubClasses = onSnapshot(getPublicCol('classes'), (snap) => {
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      setClasses(list);
-      writeLocal('classes', list);
-      if (list.length > 0) {
-        setFormClassId((prev) => prev || list[0].id);
-      }
-    });
-
-    const unsubExams = onSnapshot(getPublicCol('exams'), (snap) => {
-      const list = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-      setExams(list);
-      writeLocal('exams', list);
-    });
-
-    const unsubLessons = onSnapshot(getPublicCol('lessons'), (snap) => {
-      const list = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-      setLessons(list);
-      writeLocal('lessons', list);
-    });
-
-    const unsubExercises = onSnapshot(getPublicCol('exercises'), (snap) => {
-      const list = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
-      setExercises(list);
-      writeLocal('exercises', list);
-    });
-
-    const unsubTeachers = onSnapshot(getPublicCol('teachers'), (snap) => {
-      if (snap.empty) return;
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      setTeachers(list);
-      writeLocal('teachers', list);
-    });
-
-    return () => {
-      unsubClasses();
-      unsubExams();
-      unsubLessons();
-      unsubExercises();
-      unsubTeachers();
-    };
-  }, [fbUser]);
-
-  const handleAuthSubmit = async (e) => {
-    e.preventDefault();
-    setFormError('');
-
-    if (selectedRole === 'teacher' && authMode === 'register') {
-      if (!formName.trim()) {
-        setFormError('المرجو إدخال الاسم الكامل.');
-        return;
-      }
-      if (!formEmail.trim()) {
-        setFormError('المرجو إدخال البريد الإلكتروني الخاص بك.');
-        return;
-      }
-      if (formAccessCode.trim().length < 4) {
-        setFormError('المرجو اختيار كود سري من 4 حروف أو أرقام على الأقل.');
-        return;
-      }
-      const normalizedEmail = formEmail.trim().toLowerCase();
-      const exists = teachers.some(
-        (tr) => (tr.email || '').toLowerCase() === normalizedEmail
-      );
-      if (exists) {
-        setFormError(t.emailExists);
-        return;
-      }
-
-      const newTeacher = {
-        name: formName.trim(),
-        email: normalizedEmail,
-        pin: formAccessCode.trim(),
-        createdAt: new Date().toISOString()
-      };
-      const savedTeacher = await saveSharedItem('teachers', newTeacher, false);
-      const nextTeachers = [...teachers, savedTeacher];
-      setTeachers(nextTeachers);
-      writeLocal('teachers', nextTeachers);
-
-      const userProfile = {
-        id: savedTeacher.id,
-        name: savedTeacher.name,
-        email: savedTeacher.email,
-        role: 'teacher',
-        classId: null,
-        className: 'أقسامي'
-      };
-      setProfile(userProfile);
-      setActiveTab('classes');
-      setTeacherClassId('ALL');
-      showToast(t.registerSuccess);
-      return;
-    }
-
-    if (selectedRole === 'teacher' && authMode === 'login') {
-      const normalizedEmail = formEmail.trim().toLowerCase();
-      const matched = teachers.find(
-        (tr) =>
-          (tr.email || '').toLowerCase() === normalizedEmail &&
-          tr.pin === formAccessCode.trim()
-      );
-      if (!matched) {
-        setFormError(t.wrongCredentials);
-        return;
-      }
-      const userProfile = {
-        id: matched.id,
-        name: matched.name,
-        email: matched.email,
-        role: 'teacher',
-        classId: null,
-        className: 'أقسامي'
-      };
+  const getCycleText = (cy) => CYCLE_LABELS[cy]?.[lang] || cy;
+  const getSubjectText = (sb) => SUBJECT_LABELS[sb]?.[lang] || sb;
+  const getExamTypeText = (tp) => EXAM_TYPE_LABELS[tp]?.[lang] || tp;
+// ... existing code ...
       setProfile(userProfile);
       setActiveTab('overview');
       setTeacherClassId('ALL');
-      showToast(`مرحباً بك أستاذ ${userProfile.name}`);
+      showToast(`${t.welcomeTeacher}, ${userProfile.name}`);
       return;
     }
-
-    if (!formName.trim()) {
-      setFormError('المرجو إدخال الاسم الكامل.');
-      return;
-    }
-
-    const chosenClass = classes.find((c) => c.id === formClassId);
-    if (!chosenClass) {
-      setFormError('المرجو اختيار قسمك الدراسي.');
-      return;
-    }
-    const requiredCode = (chosenClass.accessCode || '').trim().toUpperCase();
-    if (requiredCode && formAccessCode.trim().toUpperCase() !== requiredCode) {
-      setFormError(t.wrongClassCode);
-      return;
-    }
-    const userProfile = {
-      name: formName.trim(),
-      email: formEmail.trim() || 'student@edu.ma',
-      role: 'student',
-      classId: chosenClass.id,
-      className: chosenClass.name,
-      updatedAt: new Date().toISOString()
-    };
-    if (fbUser && hasFirebaseConfig && db && !fbUser.isLocal) {
-      await setDoc(getPublicDoc('users', fbUser.uid), userProfile, { merge: true }).catch(
-        () => {}
-      );
-    }
+// ... existing code ...
     setProfile(userProfile);
     setActiveTab('exams');
-    showToast(`أهلاً بك يا ${userProfile.name} في قسم ${chosenClass.name}`);
+    showToast(`${t.welcomeStudent} ${userProfile.name} ${t.inClass} ${chosenClass.name}`);
   };
-
-  const handleLogout = () => {
-    setProfile(null);
-    setSearchQuery('');
-    setSubjectFilter('ALL');
-    setFormAccessCode('');
-    setFormError('');
-  };
-
-  const visibleExams = useMemo(() => {
-    return exams.filter((item) => {
-      if (profile?.role === 'student' && item.classId !== profile.classId) return false;
-      if (profile?.role === 'teacher' && teacherClassId !== 'ALL' && item.classId !== teacherClassId)
-        return false;
-      if (subjectFilter !== 'ALL' && item.subject !== subjectFilter) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          (item.subject || '').toLowerCase().includes(q) ||
-          (item.type || '').toLowerCase().includes(q) ||
-          (item.notes || '').toLowerCase().includes(q) ||
-          (item.className || '').toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [exams, profile, teacherClassId, subjectFilter, searchQuery]);
-
-  const visibleLessons = useMemo(() => {
-    return lessons.filter((item) => {
-      if (profile?.role === 'student' && item.classId !== profile.classId) return false;
-      if (profile?.role === 'teacher' && teacherClassId !== 'ALL' && item.classId !== teacherClassId)
-        return false;
-      if (subjectFilter !== 'ALL' && item.subject !== subjectFilter) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          (item.title || '').toLowerCase().includes(q) ||
-          (item.subject || '').toLowerCase().includes(q) ||
-          (item.description || '').toLowerCase().includes(q) ||
-          (item.className || '').toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [lessons, profile, teacherClassId, subjectFilter, searchQuery]);
-
-  const visibleExercises = useMemo(() => {
-    return exercises.filter((item) => {
-      if (profile?.role === 'student' && item.classId !== profile.classId) return false;
-      if (profile?.role === 'teacher' && teacherClassId !== 'ALL' && item.classId !== teacherClassId)
-        return false;
-      if (subjectFilter !== 'ALL' && item.subject !== subjectFilter) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          (item.title || '').toLowerCase().includes(q) ||
-          (item.subject || '').toLowerCase().includes(q) ||
-          (item.instructions || '').toLowerCase().includes(q) ||
-          (item.className || '').toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [exercises, profile, teacherClassId, subjectFilter, searchQuery]);
-
-  const openCreateModal = (type) => {
-    setModalType(type);
-    setEditingItem(null);
-    const defaultClassId =
-      teacherClassId !== 'ALL' ? teacherClassId : classes[0]?.id || '';
-
-    if (type === 'class') {
-      setItemForm({
-        name: '',
-        level: '',
-        cycle: 'التعليم الثانوي التأهيلي',
-        room: '',
-        accessCode: Math.random().toString(36).substring(2, 6).toUpperCase()
-      });
-    } else if (type === 'exam') {
-      setItemForm({
-        classId: defaultClassId,
-        subject: SUBJECTS[0],
-        type: EXAM_TYPES[0],
-        date: addDaysISO(7),
-        time: '08:30',
-        room: '',
-        notes: ''
-      });
-    } else if (type === 'lesson') {
-      setItemForm({
-        classId: defaultClassId,
-        subject: SUBJECTS[0],
-        title: '',
-        description: '',
-        link: ''
-      });
-    } else if (type === 'exercise') {
-      setItemForm({
-        classId: defaultClassId,
-        subject: SUBJECTS[0],
-        title: '',
-        instructions: '',
-        dueDate: addDaysISO(3),
-        link: ''
-      });
-    }
-    setModalOpen(true);
-  };
-
-  const openEditModal = (type, item) => {
-    setModalType(type);
-    setEditingItem(item);
-    setItemForm({ ...item });
-    setModalOpen(true);
-  };
-
-  const handleSaveItem = async (e) => {
-    e.preventDefault();
-    if (!fbUser) return;
-    setSaving(true);
-
-    try {
-      const colMap = {
-        class: 'classes',
-        exam: 'exams',
-        lesson: 'lessons',
-        exercise: 'exercises'
-      };
-      const colName = colMap[modalType];
-      const payload = { ...itemForm };
-
-      if (modalType !== 'class') {
-        const clsObj = classes.find((c) => c.id === payload.classId);
-        if (!clsObj) {
-          showToast('المرجو اختيار القسم أولاً', 'error');
-          setSaving(false);
-          return;
-        }
-        payload.className = clsObj.name;
-      }
-
-      if (!hasFirebaseConfig || !db || fbUser.isLocal) {
-        const updaterMap = {
-          class: { list: classes, set: setClasses, key: 'classes' },
-          exam: { list: exams, set: setExams, key: 'exams' },
-          lesson: { list: lessons, set: setLessons, key: 'lessons' },
-          exercise: { list: exercises, set: setExercises, key: 'exercises' }
-        };
-        const target = updaterMap[modalType];
-        const nextList = editingItem
-          ? target.list.map((it) =>
-              it.id === editingItem.id
-                ? { ...it, ...payload, updatedAt: new Date().toISOString() }
-                : it
-            )
-          : [
-              {
-                id: `${modalType}-${Date.now()}`,
-                ...payload,
-                createdAt: new Date().toISOString()
-              },
-              ...target.list
-            ];
-        target.set(nextList);
-        writeLocal(target.key, nextList);
-        showToast(editingItem ? 'تم التحديث بنجاح' : 'تمت الإضافة ونشر المحتوى للقسم بنجاح');
+// ... existing code ...
+        setNextList(editingItem, payload, colName);
+        showToast(editingItem ? t.saveChangesBtn : t.publishBtn);
       } else if (editingItem) {
         const updatedRecord = {
           ...editingItem,
@@ -940,65 +546,25 @@ export default function App() {
           updatedAt: new Date().toISOString()
         };
         await saveSharedItem(colName, updatedRecord, true);
-        showToast('تم التحديث بنجاح');
+        showToast(t.saveChangesBtn);
       } else {
         const newRecord = {
           ...payload,
           createdAt: new Date().toISOString()
         };
         await saveSharedItem(colName, newRecord, false);
-        showToast('تمت الإضافة ونشر المحتوى للقسم بنجاح');
+        showToast(t.publishBtn);
       }
-
-      setModalOpen(false);
-      setEditingItem(null);
-    } catch (err) {
-      console.error('Save error:', err);
-      showToast('حدث خطأ أثناء الحفظ، حاول مرة أخرى', 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const executeDelete = async () => {
-    if (!confirmDelete) return;
-    try {
-      if (!hasFirebaseConfig || !db || fbUser?.isLocal) {
-        const updaterMap = {
-          classes: { list: classes, set: setClasses, key: 'classes' },
-          exams: { list: exams, set: setExams, key: 'exams' },
-          lessons: { list: lessons, set: setLessons, key: 'lessons' },
-          exercises: { list: exercises, set: setExercises, key: 'exercises' }
-        };
-        const target = updaterMap[confirmDelete.col];
-        if (target) {
-          const nextList = target.list.filter((it) => it.id !== confirmDelete.id);
-          target.set(nextList);
-          writeLocal(target.key, nextList);
-        }
-        showToast('تم الحذف بنجاح');
-      } else {
-        await deleteSharedItem(confirmDelete.col, confirmDelete.id);
-        showToast('تم الحذف بنجاح');
-      }
-    } catch (err) {
-      console.error('Delete error:', err);
-      showToast('تعذر الحذف', 'error');
-    } finally {
-      setConfirmDelete(null);
-    }
-  };
-
+// ... existing code ...
   if (!authReady) {
     return (
       <div
+        dir={isRtl ? 'rtl' : 'ltr'}
         className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4"
         style={{ fontFamily: 'Tajawal, sans-serif' }}
       >
         <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mb-4" />
-        <p className="text-slate-600 font-medium text-lg">
-          جاري الاتصال بـ مِنَصَّةِ الْقِسْمِ...
-        </p>
+        <p className="text-slate-600 font-medium text-lg">{t.brand}...</p>
       </div>
     );
   }
@@ -1006,91 +572,71 @@ export default function App() {
   if (!profile) {
     return (
       <div
-        className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/40 to-emerald-50/40 flex flex-col justify-center items-center p-4 sm:p-6 relative"
+        dir={isRtl ? 'rtl' : 'ltr'}
+        className="min-h-screen bg-slate-100/80 flex flex-col justify-center items-center p-4 sm:p-6 relative"
         style={{ fontFamily: 'Tajawal, sans-serif' }}
       >
         <button
           type="button"
-          onClick={toggleLang}
-          className="fixed top-4 left-4 z-50 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white shadow-md border border-slate-200 text-sm font-bold text-slate-700 hover:bg-slate-50 transition-all"
+          onClick={cycleLang}
+          className={`fixed top-4 ${
+            isRtl ? 'left-4' : 'right-4'
+          } z-50 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white shadow-sm border border-slate-200 text-sm font-bold text-slate-700 hover:bg-slate-50 transition-all`}
         >
           <Globe className="w-4 h-4 text-indigo-600" />
-          <span>{lang === 'ar' ? 'Français' : 'العربية'}</span>
+          <span>{lang === 'ar' ? 'FR / EN' : lang === 'fr' ? 'EN / عربي' : 'عربي / FR'}</span>
         </button>
 
-        <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 bg-white rounded-3xl shadow-xl shadow-slate-200/70 overflow-hidden border border-slate-100">
-          <div className="lg:col-span-5 bg-gradient-to-br from-indigo-700 via-indigo-800 to-slate-900 text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
-            <div className="absolute -top-24 -left-24 w-64 h-64 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute -bottom-24 -right-24 w-64 h-64 bg-indigo-400/20 rounded-full blur-3xl pointer-events-none" />
-
-            <div className="relative z-10">
-              <div className="inline-flex items-center gap-2.5 bg-white/10 backdrop-blur-sm px-4 py-2 rounded-2xl mb-8 border border-white/15">
-                <School className="w-6 h-6 text-emerald-300" />
-                <span className="font-bold text-lg tracking-wide">{t.brand}</span>
+        <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 bg-white rounded-3xl shadow-lg shadow-slate-200/60 overflow-hidden border border-slate-200/70">
+          <div className="lg:col-span-5 bg-slate-900 text-white p-8 flex flex-col justify-between">
+            <div>
+              <div className="inline-flex items-center gap-2.5 bg-white/10 px-3.5 py-2 rounded-2xl mb-7">
+                <School className="w-5 h-5 text-emerald-400" />
+                <span className="font-extrabold text-base">{t.brand}</span>
               </div>
 
-              <h1 className="text-3xl sm:text-4xl font-extrabold leading-tight mb-4">
+              <h1 className="text-2xl sm:text-3xl font-extrabold leading-snug mb-3">
                 {t.heroTitle}
               </h1>
-              <p className="text-indigo-100/90 text-base leading-relaxed mb-8">
+              <p className="text-slate-300 text-sm leading-relaxed mb-7">
                 {t.heroDesc}
               </p>
 
-              <div className="space-y-4">
-                <div className="flex items-start gap-3">
-                  <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-300 mt-0.5">
-                    <CheckCircle2 className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-white">عزل تام حسب القسم</h3>
-                    <p className="text-sm text-indigo-200">
-                      كل تلميذ يرى فقط ما يخص قسمه الدراسي.
-                    </p>
-                  </div>
+              <div className="space-y-3 text-sm text-slate-200">
+                <div className="flex items-center gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>{t.featIsolated}</span>
                 </div>
-                <div className="flex items-start gap-3">
-                  <div className="p-2 rounded-xl bg-indigo-400/20 text-indigo-200 mt-0.5">
-                    <Clock className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-white">تحديث فوري وحفظ سحابي</h3>
-                    <p className="text-sm text-indigo-200">
-                      أي تمرين أو موعد امتحان يضيفه الأستاذ يظهر للتلاميذ في الحال.
-                    </p>
-                  </div>
+                <div className="flex items-center gap-2.5">
+                  <Clock className="w-4 h-4 text-indigo-400 shrink-0" />
+                  <span>{t.featSync}</span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <Layers className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>{t.featDevices}</span>
                 </div>
               </div>
             </div>
 
-            <div className="relative z-10 mt-10 pt-6 border-t border-white/15 flex items-center justify-between text-xs text-indigo-200">
-              <span>متوافق مع الهاتف والحاسوب</span>
-              <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold">
+            <div className="mt-8 pt-4 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
+              <span>{t.brandSub}</span>
+              <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
                 <Cloud className="w-3.5 h-3.5" />
-                {hasFirebaseConfig ? 'سحابي (أي جهاز)' : 'محلي (نفس المتصفح فقط)'}
+                {hasFirebaseConfig ? t.cloudActive : t.cloudLocal}
               </span>
             </div>
           </div>
 
-          <div className="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-center">
+          <div className="lg:col-span-7 p-6 sm:p-9 flex flex-col justify-center">
             {!hasFirebaseConfig && (
-              <div className="mb-5 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">
-                <strong>تنبيه مهم:</strong> قاعدة البيانات السحابية غير مفعلة بعد، لذلك الحسابات والأقسام كتبقى فـ نفس المتصفح فقط. باش تخدم فـ أي جهاز، فعل <strong>Firebase Firestore</strong> وحط مفاتيح <code>VITE_FIREBASE_*</code> فـ Vercel.
+              <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
+                {t.cloudNotice}
               </div>
             )}
 
-            <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
-              <div>
-                <h2 className="text-xl font-extrabold text-slate-900">{t.orLogin}</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  اختر صفتك الدراسية للوصول الفوري إلى فضائك الخاص
-                </p>
-              </div>
-              <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
-                النسخة النهائية
-              </span>
-            </div>
+            <h2 className="text-xl font-extrabold text-slate-900 mb-4">{t.orLogin}</h2>
 
-            <div className="grid grid-cols-2 p-1.5 bg-slate-100/90 rounded-2xl mb-5 border border-slate-200/60">
+            <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl mb-4">
               <button
                 type="button"
                 onClick={() => {
@@ -1125,7 +671,7 @@ export default function App() {
             </div>
 
             {selectedRole === 'teacher' && (
-              <div className="grid grid-cols-2 gap-2 mb-5">
+              <div className="grid grid-cols-2 gap-2 mb-4">
                 <button
                   type="button"
                   onClick={() => {
@@ -1157,7 +703,7 @@ export default function App() {
               </div>
             )}
 
-            <form onSubmit={handleAuthSubmit} className="space-y-4">
+            <form onSubmit={handleAuthSubmit} className="space-y-3.5">
               {formError && (
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -1167,26 +713,26 @@ export default function App() {
 
               {(selectedRole === 'student' || authMode === 'register') && (
                 <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                  <label className="block text-sm font-bold text-slate-700 mb-1">
                     {t.fullName}
                   </label>
                   <input
                     type="text"
                     placeholder={
-                      selectedRole === 'teacher' ? 'مثال: ذ. يوسف العلوي' : 'مثال: أمين التازي'
+                      selectedRole === 'teacher'
+                        ? t.namePlaceholderTeacher
+                        : t.namePlaceholderStudent
                     }
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 bg-slate-50/60"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 bg-slate-50/60"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1.5">
-                  {selectedRole === 'teacher'
-                    ? 'البريد الإلكتروني (إجباري للأستاذ)'
-                    : t.emailOpt}
+                <label className="block text-sm font-bold text-slate-700 mb-1">
+                  {selectedRole === 'teacher' ? t.emailTeacherReq : t.emailOpt}
                 </label>
                 <input
                   type="email"
@@ -1194,15 +740,15 @@ export default function App() {
                   placeholder="name@taalim.ma"
                   value={formEmail}
                   onChange={(e) => setFormEmail(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 bg-slate-50/60"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 bg-slate-50/60"
                 />
               </div>
 
               {selectedRole === 'student' && (
-                <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-sm font-bold text-slate-700 mb-1.5">
-                      السلك / المستوى الدراسي
+                    <label className="block text-sm font-bold text-slate-700 mb-1">
+                      {t.cycleLabel}
                     </label>
                     <select
                       value={formCycle}
@@ -1215,27 +761,28 @@ export default function App() {
                             : classes.filter((c) => c.cycle === nextCycle);
                         if (filtered.length > 0) setFormClassId(filtered[0].id);
                       }}
-                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-slate-50/60 font-medium"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-slate-50/60 text-sm font-medium"
                     >
                       {EDUCATION_CYCLES.map((cy) => (
                         <option key={cy} value={cy}>
-                          {cy}
+                          {getCycleText(cy)}
                         </option>
                       ))}
                     </select>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-bold text-slate-700 mb-1.5">
-                      اختر قسمك أو مجموعتك (Groupe / Classe)
+                    <label className="block text-sm font-bold text-slate-700 mb-1">
+                      {t.classSelectLabel}
                     </label>
                     <select
                       value={formClassId}
                       onChange={(e) => setFormClassId(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-slate-50/60 font-medium"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 bg-slate-50/60 text-sm font-medium"
                     >
-                      {classes.filter((c) => formCycle === 'الكل' || c.cycle === formCycle).length === 0 ? (
-                        <option value="">لا توجد أقسام في هذا السلك حالياً</option>
+                      {classes.filter((c) => formCycle === 'الكل' || c.cycle === formCycle)
+                        .length === 0 ? (
+                        <option value="">{t.noClassesInCycle}</option>
                       ) : (
                         classes
                           .filter((c) => formCycle === 'الكل' || c.cycle === formCycle)
@@ -1251,7 +798,7 @@ export default function App() {
               )}
 
               <div>
-                <label className="flex items-center gap-1.5 text-sm font-bold text-slate-700 mb-1.5">
+                <label className="flex items-center gap-1.5 text-sm font-bold text-slate-700 mb-1">
                   <Lock className="w-4 h-4 text-slate-500" />
                   <span>
                     {selectedRole === 'teacher' ? t.passwordLabel : t.classCodeLabel}
@@ -1264,21 +811,21 @@ export default function App() {
                     selectedRole === 'teacher'
                       ? authMode === 'register'
                         ? t.passwordPlaceholder
-                        : 'أدخل الكود السري الخاص بك'
+                        : t.passwordLoginPlaceholder
                       : t.classCodePlaceholder
                   }
                   value={formAccessCode}
                   onChange={(e) => setFormAccessCode(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 bg-slate-50/60 font-mono tracking-widest"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 bg-slate-50/60 font-mono tracking-widest"
                 />
               </div>
 
               <button
                 type="submit"
-                className={`w-full py-3.5 rounded-2xl text-white font-bold text-base shadow-lg transition-all active:scale-[0.98] ${
+                className={`w-full py-3 rounded-2xl text-white font-bold text-base shadow-md transition-all active:scale-[0.99] ${
                   selectedRole === 'teacher'
-                    ? 'bg-gradient-to-l from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 shadow-indigo-200/80'
-                    : 'bg-gradient-to-l from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 shadow-emerald-200/80'
+                    ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-200/70'
+                    : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200/70'
                 }`}
               >
                 {selectedRole === 'teacher'
@@ -1293,92 +840,19 @@ export default function App() {
       </div>
     );
   }
-
-  const isTeacher = profile.role === 'teacher';
-
-  const navItems = isTeacher
-    ? [
-        { id: 'overview', label: t.navOverview, icon: LayoutDashboard },
-        { id: 'exams', label: t.navExams, icon: Calendar },
-        { id: 'lessons', label: t.navLessons, icon: BookOpen },
-        { id: 'exercises', label: t.navExercises, icon: FileText },
-        { id: 'classes', label: t.navClasses, icon: Layers }
-      ]
-    : [
-        { id: 'exams', label: t.navExamsStudent, icon: Calendar },
-        { id: 'lessons', label: t.navLessons, icon: BookOpen },
-        { id: 'exercises', label: t.navExercises, icon: FileText }
-      ];
-
+// ... existing code ...
   return (
     <div
+      dir={isRtl ? 'rtl' : 'ltr'}
       className="min-h-screen bg-slate-50 text-slate-800 pb-20 lg:pb-0 flex flex-col lg:flex-row"
       style={{ fontFamily: 'Tajawal, sans-serif' }}
     >
-      {toast && (
-        <div
-          className={`fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl shadow-lg text-white font-bold text-sm flex items-center gap-2 transition-all ${
-            toast.type === 'error' ? 'bg-rose-600' : 'bg-slate-900'
-          }`}
-        >
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-          <span>{toast.message}</span>
-        </div>
-      )}
-
-      <aside className="hidden lg:flex lg:flex-col w-72 bg-white border-l border-slate-200/80 min-h-screen sticky top-0 h-screen p-5 justify-between">
-        <div>
-          <div className="flex items-center gap-3 px-2 mb-8">
-            <div
-              className={`w-11 h-11 rounded-2xl flex items-center justify-center text-white shadow-md ${
-                isTeacher ? 'bg-indigo-600' : 'bg-emerald-600'
-              }`}
-            >
-              <School className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="font-extrabold text-lg text-slate-900 leading-tight">
-                {t.brand}
-              </h1>
-              <span
-                className={`text-xs font-bold ${
-                  isTeacher ? 'text-indigo-600' : 'text-emerald-600'
-                }`}
-              >
-                {isTeacher ? t.teacherVer : t.studentVer}
-              </span>
-            </div>
-          </div>
-
-          <nav className="space-y-1.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm transition-all ${
-                    active
-                      ? isTeacher
-                        ? 'bg-indigo-50 text-indigo-700'
-                        : 'bg-emerald-50 text-emerald-700'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <Icon className="w-5 h-5" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
+// ... existing code ...
         <div className="border-t border-slate-100 pt-4">
           <div className="bg-slate-50 p-3.5 rounded-2xl mb-3">
             <p className="font-bold text-sm text-slate-900 truncate">{profile.name}</p>
             <p className="text-xs text-slate-500 mt-0.5 truncate">
-              {isTeacher ? 'إدارة جميع الأقسام' : `القسم: ${profile.className}`}
+              {isTeacher ? t.allClassesManage : `${t.studentClassPrefix} ${profile.className}`}
             </p>
           </div>
           <button
@@ -1421,8 +895,8 @@ export default function App() {
                     <Layers className="w-3 h-3" />
                     {isTeacher
                       ? teacherClassId === 'ALL'
-                        ? 'عرض جميع الأقسام'
-                        : classes.find((c) => c.id === teacherClassId)?.name || 'قسم محدد'
+                        ? t.allClassesView
+                        : classes.find((c) => c.id === teacherClassId)?.name || t.selectedClassView
                       : profile.className}
                   </span>
                 </div>
@@ -1432,101 +906,29 @@ export default function App() {
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={toggleLang}
+                onClick={cycleLang}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
-                title="تبديل اللغة / Changer la langue"
+                title="Language / Langue / اللغة"
               >
                 <Globe className="w-4 h-4 text-indigo-600" />
-                <span>{lang === 'ar' ? 'FR' : 'عربي'}</span>
+                <span>{lang.toUpperCase()}</span>
               </button>
-
-              {isTeacher && activeTab !== 'classes' && (
-                <select
-                  value={teacherClassId}
-                  onChange={(e) => setTeacherClassId(e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-                >
-                  <option value="ALL">
-                    {t.allClasses} ({classes.length})
-                  </option>
-                  {classes.map((cls) => (
-                    <option key={cls.id} value={cls.id}>
-                      {cls.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="lg:hidden p-2.5 rounded-xl bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600"
-                title={t.logout}
-              >
-                <LogOut className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-        </header>
-
-        <div className="max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 space-y-6">
-          {['exams', 'lessons', 'exercises'].includes(activeTab) && (
-            <div className="bg-white p-4 rounded-2xl border border-slate-200/70 shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder={t.searchPlaceholder}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pr-10 pl-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-                />
-              </div>
-
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1 sm:flex-initial">
-                  <Filter className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+// ... existing code ...
                   <select
                     value={subjectFilter}
                     onChange={(e) => setSubjectFilter(e.target.value)}
-                    className="w-full sm:w-48 pr-9 pl-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    className={`w-full sm:w-48 ${
+                      isRtl ? 'pr-9 pl-3' : 'pl-9 pr-3'
+                    } py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/30`}
                   >
                     <option value="ALL">{t.allSubjects}</option>
                     {SUBJECTS.map((s) => (
                       <option key={s} value={s}>
-                        {s}
+                        {getSubjectText(s)}
                       </option>
                     ))}
                   </select>
-                </div>
-
-                {isTeacher && (
-                  <button
-                    onClick={() =>
-                      openCreateModal(
-                        activeTab === 'exams'
-                          ? 'exam'
-                          : activeTab === 'lessons'
-                          ? 'lesson'
-                          : 'exercise'
-                      )
-                    }
-                    className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition-all active:scale-95"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>
-                      {activeTab === 'exams'
-                        ? t.addExam
-                        : activeTab === 'lessons'
-                        ? t.addLesson
-                        : t.addExercise}
-                    </span>
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
+// ... existing code ...
           {activeTab === 'overview' && isTeacher && (
             <div className="space-y-6">
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1534,7 +936,7 @@ export default function App() {
                   <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3">
                     <Layers className="w-5 h-5" />
                   </div>
-                  <p className="text-sm text-slate-500 font-medium">مجموع الأقسام</p>
+                  <p className="text-sm text-slate-500 font-medium">{t.statClasses}</p>
                   <p className="text-3xl font-extrabold text-slate-900 mt-1">
                     {classes.length}
                   </p>
@@ -1544,7 +946,7 @@ export default function App() {
                   <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-3">
                     <Calendar className="w-5 h-5" />
                   </div>
-                  <p className="text-sm text-slate-500 font-medium">امتحانات مبرمجة</p>
+                  <p className="text-sm text-slate-500 font-medium">{t.statExams}</p>
                   <p className="text-3xl font-extrabold text-slate-900 mt-1">
                     {visibleExams.length}
                   </p>
@@ -1554,7 +956,7 @@ export default function App() {
                   <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3">
                     <BookOpen className="w-5 h-5" />
                   </div>
-                  <p className="text-sm text-slate-500 font-medium">دروس منشورة</p>
+                  <p className="text-sm text-slate-500 font-medium">{t.statLessons}</p>
                   <p className="text-3xl font-extrabold text-slate-900 mt-1">
                     {visibleLessons.length}
                   </p>
@@ -1564,7 +966,7 @@ export default function App() {
                   <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-3">
                     <FileText className="w-5 h-5" />
                   </div>
-                  <p className="text-sm text-slate-500 font-medium">تمارين مضافة</p>
+                  <p className="text-sm text-slate-500 font-medium">{t.statExercises}</p>
                   <p className="text-3xl font-extrabold text-slate-900 mt-1">
                     {visibleExercises.length}
                   </p>
@@ -1572,35 +974,35 @@ export default function App() {
               </div>
 
               <div className="bg-white p-6 rounded-2xl border border-slate-200/70 shadow-sm">
-                <h3 className="font-bold text-slate-900 mb-4">إجراءات سريعة</h3>
+                <h3 className="font-bold text-slate-900 mb-4">{t.quickActions}</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <button
                     onClick={() => openCreateModal('exam')}
                     className="flex flex-col items-center gap-2 p-4 rounded-2xl bg-rose-50/70 hover:bg-rose-100/70 text-rose-700 font-bold text-sm transition-colors"
                   >
                     <Calendar className="w-6 h-6" />
-                    <span>برمجة امتحان</span>
+                    <span>{t.quickExam}</span>
                   </button>
                   <button
                     onClick={() => openCreateModal('lesson')}
                     className="flex flex-col items-center gap-2 p-4 rounded-2xl bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-700 font-bold text-sm transition-colors"
                   >
                     <BookOpen className="w-6 h-6" />
-                    <span>نشر درس جديد</span>
+                    <span>{t.quickLesson}</span>
                   </button>
                   <button
                     onClick={() => openCreateModal('exercise')}
                     className="flex flex-col items-center gap-2 p-4 rounded-2xl bg-amber-50/70 hover:bg-amber-100/70 text-amber-700 font-bold text-sm transition-colors"
                   >
                     <FileText className="w-6 h-6" />
-                    <span>إضافة تمرين</span>
+                    <span>{t.quickExercise}</span>
                   </button>
                   <button
                     onClick={() => openCreateModal('class')}
                     className="flex flex-col items-center gap-2 p-4 rounded-2xl bg-indigo-50/70 hover:bg-indigo-100/70 text-indigo-700 font-bold text-sm transition-colors"
                   >
                     <Plus className="w-6 h-6" />
-                    <span>إنشاء قسم</span>
+                    <span>{t.quickClass}</span>
                   </button>
                 </div>
               </div>
@@ -1612,7 +1014,7 @@ export default function App() {
               {visibleExams.length === 0 ? (
                 <div className="col-span-full bg-white p-12 rounded-3xl border border-slate-200/70 text-center">
                   <Calendar className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                  <h3 className="font-bold text-slate-700 text-lg">لا توجد امتحانات مبرمجة حالياً</h3>
+                  <h3 className="font-bold text-slate-700 text-lg">{t.noExams}</h3>
                 </div>
               ) : (
                 visibleExams.map((exam) => {
@@ -1629,7 +1031,7 @@ export default function App() {
                         <div className="flex items-start justify-between gap-2 mb-3">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700">
-                              {exam.subject}
+                              {getSubjectText(exam.subject)}
                             </span>
                             {isTeacher && (
                               <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">
@@ -1649,34 +1051,34 @@ export default function App() {
                               }`}
                             >
                               {isPast
-                                ? 'انتهى'
+                                ? t.pastExam
                                 : days === 0
-                                ? 'اليوم!'
+                                ? t.todayExam
                                 : days === 1
-                                ? 'غداً'
-                                : `بعد ${days} أيام`}
+                                ? t.tomorrowExam
+                                : t.inDaysExam.replace('{days}', String(days))}
                             </span>
                           )}
                         </div>
 
                         <h3 className="font-extrabold text-lg text-slate-900 mb-2">
-                          {exam.type}
+                          {getExamTypeText(exam.type)}
                         </h3>
 
                         <div className="grid grid-cols-2 gap-2 text-sm text-slate-600 mb-3">
                           <div className="flex items-center gap-1.5">
                             <Calendar className="w-4 h-4 text-slate-400" />
-                            <span>{formatArabicDate(exam.date)}</span>
+                            <span>{formatArabicDate(exam.date, lang)}</span>
                           </div>
                           <div className="flex items-center gap-1.5">
                             <Clock className="w-4 h-4 text-slate-400" />
-                            <span>{exam.time || 'غير محدد'}</span>
+                            <span>{exam.time || t.timeUnspecified}</span>
                           </div>
                         </div>
 
                         {exam.room && (
                           <p className="text-xs font-bold text-slate-500 mb-2">
-                            المكان: {exam.room}
+                            {t.roomPrefix} {exam.room}
                           </p>
                         )}
                         {exam.notes && (
@@ -1691,7 +1093,7 @@ export default function App() {
                           <button
                             onClick={() => openEditModal('exam', exam)}
                             className="p-2 rounded-xl text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 transition-colors"
-                            title="تعديل"
+                            title={t.editBtn}
                           >
                             <Edit3 className="w-4 h-4" />
                           </button>
@@ -1700,11 +1102,11 @@ export default function App() {
                               setConfirmDelete({
                                 col: 'exams',
                                 id: exam.id,
-                                title: `${exam.type} - ${exam.subject}`
+                                title: `${getExamTypeText(exam.type)} - ${getSubjectText(exam.subject)}`
                               })
                             }
                             className="p-2 rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                            title="حذف"
+                            title={t.deleteBtn}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1722,7 +1124,7 @@ export default function App() {
               {visibleLessons.length === 0 ? (
                 <div className="col-span-full bg-white p-12 rounded-3xl border border-slate-200/70 text-center">
                   <BookOpen className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                  <h3 className="font-bold text-slate-700 text-lg">لا توجد دروس منشورة</h3>
+                  <h3 className="font-bold text-slate-700 text-lg">{t.noLessons}</h3>
                 </div>
               ) : (
                 visibleLessons.map((lesson) => (
@@ -1733,7 +1135,7 @@ export default function App() {
                     <div>
                       <div className="flex flex-wrap items-center gap-2 mb-3">
                         <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">
-                          {lesson.subject}
+                          {getSubjectText(lesson.subject)}
                         </span>
                         {isTeacher && (
                           <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">
@@ -1758,10 +1160,10 @@ export default function App() {
                           className="inline-flex items-center gap-1.5 text-sm font-bold text-indigo-600 hover:text-indigo-800"
                         >
                           <ExternalLink className="w-4 h-4" />
-                          <span>فتح المرفق / الرابط</span>
+                          <span>{t.openAttachment}</span>
                         </a>
                       ) : (
-                        <span className="text-xs text-slate-400">ملخص نصي</span>
+                        <span className="text-xs text-slate-400">{t.textSummary}</span>
                       )}
 
                       {isTeacher && (
@@ -1798,7 +1200,7 @@ export default function App() {
               {visibleExercises.length === 0 ? (
                 <div className="col-span-full bg-white p-12 rounded-3xl border border-slate-200/70 text-center">
                   <FileText className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                  <h3 className="font-bold text-slate-700 text-lg">لا توجد تمارين حالياً</h3>
+                  <h3 className="font-bold text-slate-700 text-lg">{t.noExercises}</h3>
                 </div>
               ) : (
                 visibleExercises.map((ex) => {
@@ -1812,7 +1214,7 @@ export default function App() {
                         <div className="flex items-start justify-between gap-2 mb-3">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700">
-                              {ex.subject}
+                              {getSubjectText(ex.subject)}
                             </span>
                             {isTeacher && (
                               <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">
@@ -1830,7 +1232,7 @@ export default function App() {
                                   : 'bg-indigo-50 text-indigo-700'
                               }`}
                             >
-                              آخر أجل: {formatArabicDate(ex.dueDate)}
+                              {t.dueDatePrefix} {formatArabicDate(ex.dueDate, lang)}
                             </span>
                           )}
                         </div>
@@ -1852,10 +1254,10 @@ export default function App() {
                             className="inline-flex items-center gap-1.5 text-sm font-bold text-indigo-600 hover:text-indigo-800"
                           >
                             <ExternalLink className="w-4 h-4" />
-                            <span>تحميل التمرين</span>
+                            <span>{t.downloadExercise}</span>
                           </a>
                         ) : (
-                          <span className="text-xs text-slate-400">إنجاز في الدفتر</span>
+                          <span className="text-xs text-slate-400">{t.notebookTask}</span>
                         )}
 
                         {isTeacher && (
@@ -1896,7 +1298,7 @@ export default function App() {
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>إضافة قسم جديد</span>
+                  <span>{t.addClass}</span>
                 </button>
               </div>
 
@@ -1912,7 +1314,7 @@ export default function App() {
                           <Users className="w-5 h-5" />
                         </span>
                         <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
-                          {cls.room || 'قاعة غير محددة'}
+                          {cls.room || t.unspecifiedRoom}
                         </span>
                       </div>
                       <h3 className="font-extrabold text-lg text-slate-900">{cls.name}</h3>
@@ -1920,7 +1322,7 @@ export default function App() {
                       <div className="flex flex-wrap items-center gap-2 mt-2">
                         {cls.cycle && (
                           <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700">
-                            {cls.cycle}
+                            {getCycleText(cls.cycle)}
                           </span>
                         )}
                         {cls.accessCode && (
@@ -1940,8 +1342,8 @@ export default function App() {
                         }}
                         className="text-sm font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1"
                       >
-                        <span>عرض محتوى القسم</span>
-                        <ChevronLeft className="w-4 h-4" />
+                        <span>{t.viewClassContent}</span>
+                        <ChevronLeft className={`w-4 h-4 ${!isRtl ? 'rotate-180' : ''}`} />
                       </button>
                       <button
                         onClick={() =>
@@ -1952,7 +1354,7 @@ export default function App() {
                           })
                         }
                         className="p-2 rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                        title="حذف القسم"
+                        title={t.deleteBtn}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1964,40 +1366,14 @@ export default function App() {
           )}
         </div>
       </main>
-
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-40 flex items-center justify-around px-2 py-2 shadow-[0_-4px_20px_rgba(0,0,0,0.04)]">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
-                active
-                  ? isTeacher
-                    ? 'text-indigo-600 bg-indigo-50/70'
-                    : 'text-emerald-600 bg-emerald-50/70'
-                  : 'text-slate-500'
-              }`}
-            >
-              <Icon className="w-5 h-5" />
-              <span className="truncate max-w-[70px]">{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+// ... existing code ...
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
               <h3 className="font-extrabold text-lg text-slate-900">
-                {editingItem ? 'تعديل العنصر' : 'إضافة جديدة'}{' '}
-                {modalType === 'class' && '- قسم دراسي'}
-                {modalType === 'exam' && '- موعد امتحان'}
-                {modalType === 'lesson' && '- درس'}
-                {modalType === 'exercise' && '- تمرين'}
+                {editingItem ? t.modalEditTitle : t.modalCreateTitle}{' '}
+                {modalType === 'class' && `— ${t.typeClass}`}
+                {modalType === 'exam' && `— ${t.typeExam}`}
+                {modalType === 'lesson' && `— ${t.typeLesson}`}
+                {modalType === 'exercise' && `— ${t.typeExercise}`}
               </h3>
               <button
                 onClick={() => setModalOpen(false)}
@@ -2014,7 +1390,7 @@ export default function App() {
               {modalType !== 'class' && (
                 <div>
                   <label className="block text-sm font-bold text-slate-700 mb-1">
-                    القسم المستهدف
+                    {t.targetClass}
                   </label>
                   <select
                     required
@@ -2037,7 +1413,7 @@ export default function App() {
                 <>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      السلك التعليمي / التكويني
+                      {t.cycleField}
                     </label>
                     <select
                       value={itemForm.cycle || 'التعليم الثانوي التأهيلي'}
@@ -2048,19 +1424,18 @@ export default function App() {
                     >
                       {EDUCATION_CYCLES.filter((c) => c !== 'الكل').map((cy) => (
                         <option key={cy} value={cy}>
-                          {cy}
+                          {getCycleText(cy)}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      اسم القسم أو الفوج (Classe / Groupe)
+                      {t.classNameField}
                     </label>
                     <input
                       required
                       type="text"
-                      placeholder="مثال: 2ème Bac SVT-A أو DEV101 - OFPPT"
                       value={itemForm.name || ''}
                       onChange={(e) =>
                         setItemForm({ ...itemForm, name: e.target.value })
@@ -2070,12 +1445,11 @@ export default function App() {
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      المستوى / الشعبة
+                      {t.classLevelField}
                     </label>
                     <input
                       required
                       type="text"
-                      placeholder="مثال: الثانية باكالوريا علوم الحياة والأرض"
                       value={itemForm.level || ''}
                       onChange={(e) =>
                         setItemForm({ ...itemForm, level: e.target.value })
@@ -2085,11 +1459,10 @@ export default function App() {
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      القاعة
+                      {t.roomField}
                     </label>
                     <input
                       type="text"
-                      placeholder="مثال: القاعة 14"
                       value={itemForm.room || ''}
                       onChange={(e) =>
                         setItemForm({ ...itemForm, room: e.target.value })
@@ -2099,12 +1472,11 @@ export default function App() {
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      كود الدخول السري للقسم (Access Code)
+                      {t.accessCodeField}
                     </label>
                     <input
                       required
                       type="text"
-                      placeholder="مثال: BAC2"
                       value={itemForm.accessCode || ''}
                       onChange={(e) =>
                         setItemForm({
@@ -2122,7 +1494,7 @@ export default function App() {
                 <>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      المادة
+                      {t.subjectField}
                     </label>
                     <select
                       value={itemForm.subject || SUBJECTS[0]}
@@ -2133,14 +1505,14 @@ export default function App() {
                     >
                       {SUBJECTS.map((s) => (
                         <option key={s} value={s}>
-                          {s}
+                          {getSubjectText(s)}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      نوع الامتحان / الفرض
+                      {t.examTypeField}
                     </label>
                     <select
                       value={itemForm.type || EXAM_TYPES[0]}
@@ -2151,7 +1523,7 @@ export default function App() {
                     >
                       {EXAM_TYPES.map((tp) => (
                         <option key={tp} value={tp}>
-                          {tp}
+                          {getExamTypeText(tp)}
                         </option>
                       ))}
                     </select>
@@ -2159,7 +1531,7 @@ export default function App() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-sm font-bold text-slate-700 mb-1">
-                        التاريخ
+                        {t.dateField}
                       </label>
                       <input
                         required
@@ -2173,7 +1545,7 @@ export default function App() {
                     </div>
                     <div>
                       <label className="block text-sm font-bold text-slate-700 mb-1">
-                        التوقيت
+                        {t.timeField}
                       </label>
                       <input
                         type="time"
@@ -2187,11 +1559,10 @@ export default function App() {
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      القاعة / المكان
+                      {t.roomField}
                     </label>
                     <input
                       type="text"
-                      placeholder="مثال: القاعة 08"
                       value={itemForm.room || ''}
                       onChange={(e) =>
                         setItemForm({ ...itemForm, room: e.target.value })
@@ -2201,11 +1572,10 @@ export default function App() {
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      ملاحظات للتلاميذ
+                      {t.notesField}
                     </label>
                     <textarea
                       rows={3}
-                      placeholder="الدروس المشمولة أو المستلزمات الضرورية..."
                       value={itemForm.notes || ''}
                       onChange={(e) =>
                         setItemForm({ ...itemForm, notes: e.target.value })
@@ -2220,7 +1590,7 @@ export default function App() {
                 <>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      المادة
+                      {t.subjectField}
                     </label>
                     <select
                       value={itemForm.subject || SUBJECTS[0]}
@@ -2231,19 +1601,18 @@ export default function App() {
                     >
                       {SUBJECTS.map((s) => (
                         <option key={s} value={s}>
-                          {s}
+                          {getSubjectText(s)}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      عنوان الدرس
+                      {t.lessonTitleField}
                     </label>
                     <input
                       required
                       type="text"
-                      placeholder="أدخل عنوان الدرس"
                       value={itemForm.title || ''}
                       onChange={(e) =>
                         setItemForm({ ...itemForm, title: e.target.value })
@@ -2253,12 +1622,11 @@ export default function App() {
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      محتوى / ملخص الدرس
+                      {t.lessonDescField}
                     </label>
                     <textarea
                       required
                       rows={4}
-                      placeholder="اكتب ملخص الدرس أو النقاط الأساسية..."
                       value={itemForm.description || ''}
                       onChange={(e) =>
                         setItemForm({ ...itemForm, description: e.target.value })
@@ -2268,7 +1636,7 @@ export default function App() {
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      رابط PDF أو فيديو (اختياري)
+                      {t.linkField}
                     </label>
                     <input
                       type="url"
@@ -2287,7 +1655,7 @@ export default function App() {
                 <>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      المادة
+                      {t.subjectField}
                     </label>
                     <select
                       value={itemForm.subject || SUBJECTS[0]}
@@ -2298,19 +1666,18 @@ export default function App() {
                     >
                       {SUBJECTS.map((s) => (
                         <option key={s} value={s}>
-                          {s}
+                          {getSubjectText(s)}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      عنوان التمرين أو السلسلة
+                      {t.exerciseTitleField}
                     </label>
                     <input
                       required
                       type="text"
-                      placeholder="مثال: سلسلة تمارين رقم 2"
                       value={itemForm.title || ''}
                       onChange={(e) =>
                         setItemForm({ ...itemForm, title: e.target.value })
@@ -2320,7 +1687,7 @@ export default function App() {
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      آخر أجل للإنجاز
+                      {t.dueDateField}
                     </label>
                     <input
                       type="date"
@@ -2333,12 +1700,11 @@ export default function App() {
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      نص التمرين / التعليمات
+                      {t.instructionsField}
                     </label>
                     <textarea
                       required
                       rows={4}
-                      placeholder="اكتب المطلوب من التلاميذ..."
                       value={itemForm.instructions || ''}
                       onChange={(e) =>
                         setItemForm({ ...itemForm, instructions: e.target.value })
@@ -2348,7 +1714,7 @@ export default function App() {
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-1">
-                      رابط ملف التمرين (اختياري)
+                      {t.linkField}
                     </label>
                     <input
                       type="url"
@@ -2369,14 +1735,14 @@ export default function App() {
                   onClick={() => setModalOpen(false)}
                   className="px-5 py-2.5 rounded-xl text-slate-600 font-bold text-sm hover:bg-slate-100"
                 >
-                  إلغاء
+                  {t.cancelBtn}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm disabled:opacity-50"
                 >
-                  {saving ? 'جاري الحفظ...' : editingItem ? 'حفظ التعديلات' : 'نشر وحفظ'}
+                  {saving ? t.savingBtn : editingItem ? t.saveChangesBtn : t.publishBtn}
                 </button>
               </div>
             </form>
@@ -2391,24 +1757,23 @@ export default function App() {
               <Trash2 className="w-6 h-6" />
             </div>
             <h3 className="font-extrabold text-lg text-slate-900 mb-2">
-              تأكيد الحذف
+              {t.confirmDeleteTitle}
             </h3>
             <p className="text-sm text-slate-500 mb-6">
-              هل أنت متأكد من رغبتك في حذف «{confirmDelete.title}»؟ لا يمكن
-              التراجع عن هذه العملية.
+              {t.confirmDeleteMsg.replace('{title}', confirmDelete.title)}
             </p>
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setConfirmDelete(null)}
                 className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm hover:bg-slate-200"
               >
-                إلغاء
+                {t.cancelBtn}
               </button>
               <button
                 onClick={executeDelete}
                 className="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-sm hover:bg-rose-700"
               >
-                نعم، احذف
+                {t.confirmDeleteYes}
               </button>
             </div>
           </div>
