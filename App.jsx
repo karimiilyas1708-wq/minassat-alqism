@@ -38,13 +38,15 @@ import {
   School,
   Globe,
   Lock,
-  KeyRound
+  KeyRound,
+  Cloud
 } from 'lucide-react';
 
 // ============================================================================
-// إعدادات قاعدة البيانات السحابية (Firebase) باش تبقى البيانات عند الجميع:
-// عمر هاد الحقول من Firebase Console > Project settings > Your apps (Web)
-// أو خليها فارغة إلى كنتي غادي تخدم بـ localStorage / متغيرات البيئة في Vercel.
+// باش الكونت والبيانات يبقاو خدامين فـ أي جهاز (تليفون / بيسي / متصفح آخر):
+// 1. صاوب مشروع فـ Firebase Console (console.firebase.google.com)
+// 2. فعّل Firestore Database و Authentication > Anonymous
+// 3. حط القيم ديالك هنا أو فـ Environment Variables ديال Vercel (VITE_FIREBASE_*)
 // ============================================================================
 const MANUAL_FIREBASE_CONFIG = {
   apiKey: import.meta.env?.VITE_FIREBASE_API_KEY || '',
@@ -93,7 +95,7 @@ const TRANSLATIONS = {
     passwordPlaceholder: 'اختر كوداً سرياً خاصاً بك (4 حروف/أرقام على الأقل)',
     classCodeLabel: 'كود القسم السري (يُعطى من طرف الأستاذ)',
     classCodePlaceholder: 'أدخل كود القسم',
-    registerSuccess: 'تم إنشاء حسابك بنجاح! يمكنك الآن إنشاء أقسامك وتحديد أكوادها.',
+    registerSuccess: 'تم إنشاء حسابك وحفظه بنجاح! يمكنك الآن إنشاء أقسامك وتحديد أكوادها.',
     emailExists: 'هذا البريد الإلكتروني مسجل مسبقاً، المرجو تسجيل الدخول.',
     wrongCredentials: 'البريد الإلكتروني أو الكود السري غير صحيح.'
   },
@@ -182,7 +184,7 @@ const fetchSharedCollection = async (colName, fallbackList) => {
   try {
     const snap = await getDocs(getPublicCol(colName));
     if (snap.empty) {
-      return readLocal(colName, fallbackList);
+      return fallbackList;
     }
     const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     writeLocal(colName, items);
@@ -199,8 +201,9 @@ const saveSharedItem = async (colName, item, isEdit = false) => {
       await setDoc(getPublicDoc(colName, item.id), item, { merge: true });
       return item;
     }
-    const docRef = await addDoc(getPublicCol(colName), item);
-    return { ...item, id: docRef.id };
+    const { id: _ignoredId, ...cleanItem } = item;
+    const docRef = await addDoc(getPublicCol(colName), cleanItem);
+    return { ...cleanItem, id: docRef.id };
   }
   return item;
 };
@@ -636,11 +639,19 @@ export default function App() {
       writeLocal('exercises', list);
     });
 
+    const unsubTeachers = onSnapshot(getPublicCol('teachers'), (snap) => {
+      if (snap.empty) return;
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      setTeachers(list);
+      writeLocal('teachers', list);
+    });
+
     return () => {
       unsubClasses();
       unsubExams();
       unsubLessons();
       unsubExercises();
+      unsubTeachers();
     };
   }, [fbUser]);
 
@@ -671,7 +682,6 @@ export default function App() {
       }
 
       const newTeacher = {
-        id: `teacher-${Date.now()}`,
         name: formName.trim(),
         email: normalizedEmail,
         pin: formAccessCode.trim(),
@@ -1055,13 +1065,19 @@ export default function App() {
             <div className="relative z-10 mt-10 pt-6 border-t border-white/15 flex items-center justify-between text-xs text-indigo-200">
               <span>متوافق مع الهاتف والحاسوب</span>
               <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                {hasFirebaseConfig ? 'متصل بالسحابة (Firestore)' : 'وضع محلي احتياطي'}
+                <Cloud className="w-3.5 h-3.5" />
+                {hasFirebaseConfig ? 'سحابي (أي جهاز)' : 'محلي (نفس المتصفح فقط)'}
               </span>
             </div>
           </div>
 
           <div className="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-center">
+            {!hasFirebaseConfig && (
+              <div className="mb-5 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">
+                <strong>تنبيه مهم:</strong> قاعدة البيانات السحابية غير مفعلة بعد، لذلك الحسابات والأقسام كتبقى فـ نفس المتصفح فقط. باش تخدم فـ أي جهاز، فعل <strong>Firebase Firestore</strong> وحط مفاتيح <code>VITE_FIREBASE_*</code> فـ Vercel.
+              </div>
+            )}
+
             <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
               <div>
                 <h2 className="text-xl font-extrabold text-slate-900">{t.orLogin}</h2>
