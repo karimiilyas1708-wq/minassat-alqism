@@ -53,10 +53,7 @@ const TRANSLATIONS = {
     heroTitle: 'تدبير ذكي للأقسام، الدروس، ومواعيد الامتحانات.',
     heroDesc:
       'منصة تعليمية مخصصة للأساتذة والتلاميذ بالمغرب. كل قسم معزول ببياناته الخاصة ليصل التلميذ لدروسه وتمارينه وامتحاناته مباشرة ودون تشويش.',
-    demoTitle: 'تجربة سريعة بنقرة واحدة:',
-    demoTeacher: 'دخول تجريبي: أستاذ',
-    demoStudent: 'دخول تجريبي: تلميذ',
-    orLogin: 'أو ادخل بحسابك الخاص',
+    orLogin: 'تسجيل الدخول إلى المنصة',
     fullName: 'الاسم الكامل',
     emailOpt: 'البريد الإلكتروني (اختياري)',
     cycleLabel: 'السلك / المستوى الدراسي',
@@ -110,10 +107,7 @@ const TRANSLATIONS = {
     heroTitle: 'Gestion intelligente des classes, cours et examens.',
     heroDesc:
       'Plateforme éducative dédiée aux professeurs et élèves/stagiaires au Maroc. Chaque classe est isolée pour un accès direct sans distraction.',
-    demoTitle: 'Essai rapide en un clic :',
-    demoTeacher: 'Démo : Professeur',
-    demoStudent: 'Démo : Élève',
-    orLogin: 'Ou connectez-vous avec votre compte',
+    orLogin: 'Connexion à la plateforme',
     fullName: 'Nom complet',
     emailOpt: 'Adresse e-mail (optionnel)',
     cycleLabel: 'Cycle / Niveau d’études',
@@ -176,6 +170,43 @@ const getPublicCol = (colName) =>
   collection(db, 'artifacts', appId, 'public', 'data', colName);
 const getPublicDoc = (colName, id) =>
   doc(db, 'artifacts', appId, 'public', 'data', colName, id);
+
+// حفظ واسترجاع سحابي مشترك لجميع المستخدمين عبر Firestore مع احتياط محلي تلقائي
+const fetchSharedCollection = async (colName, fallbackList) => {
+  if (!hasFirebaseConfig || !db) {
+    return readLocal(colName, fallbackList);
+  }
+  try {
+    const snap = await getDocs(getPublicCol(colName));
+    if (snap.empty) {
+      return readLocal(colName, fallbackList);
+    }
+    const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    writeLocal(colName, items);
+    return items;
+  } catch (err) {
+    console.warn(`Fallback to local for ${colName}:`, err);
+    return readLocal(colName, fallbackList);
+  }
+};
+
+const saveSharedItem = async (colName, item, isEdit = false) => {
+  if (hasFirebaseConfig && db) {
+    if (isEdit && item.id) {
+      await setDoc(getPublicDoc(colName, item.id), item, { merge: true });
+      return item;
+    }
+    const docRef = await addDoc(getPublicCol(colName), item);
+    return { ...item, id: docRef.id };
+  }
+  return item;
+};
+
+const deleteSharedItem = async (colName, id) => {
+  if (hasFirebaseConfig && db && id) {
+    await deleteDoc(getPublicDoc(colName, id));
+  }
+};
 
 const EDUCATION_CYCLES = [
   'الكل',
@@ -442,33 +473,55 @@ export default function App() {
   useEffect(() => {
     let isMounted = true;
 
-    const initLocalDemo = () => {
+    const loadAllSharedData = async (isCloudUser = false) => {
       const seededClasses = readLocal('classes', LOCAL_SEED_CLASSES);
       const seededExams = readLocal('exams', LOCAL_SEED_EXAMS);
       const seededLessons = readLocal('lessons', LOCAL_SEED_LESSONS);
       const seededExercises = readLocal('exercises', LOCAL_SEED_EXERCISES);
+      const defaultTeachers = [
+        {
+          id: 'teacher-demo-1',
+          name: 'ذ. محمد العمراني',
+          email: 'prof.elamrani@edu.ma',
+          pin: '2026'
+        }
+      ];
 
       if (!readLocal('classes', null)) writeLocal('classes', seededClasses);
       if (!readLocal('exams', null)) writeLocal('exams', seededExams);
       if (!readLocal('lessons', null)) writeLocal('lessons', seededLessons);
       if (!readLocal('exercises', null)) writeLocal('exercises', seededExercises);
+      if (!readLocal('teachers', null)) writeLocal('teachers', defaultTeachers);
 
-      if (isMounted) {
-        setClasses(seededClasses);
-        setExams(seededExams);
-        setLessons(seededLessons);
-        setExercises(seededExercises);
-        if (seededClasses.length > 0) {
-          setFormClassId((prev) => prev || seededClasses[0].id);
-        }
-        setFbUser({ uid: 'local-user', isLocal: true });
-        setDataLoading(false);
-        setAuthReady(true);
+      const [cloudClasses, cloudExams, cloudLessons, cloudExercises, cloudTeachers] =
+        await Promise.all([
+          fetchSharedCollection('classes', seededClasses),
+          fetchSharedCollection('exams', seededExams),
+          fetchSharedCollection('lessons', seededLessons),
+          fetchSharedCollection('exercises', seededExercises),
+          fetchSharedCollection('teachers', defaultTeachers)
+        ]);
+
+      if (!isMounted) return;
+
+      setClasses(cloudClasses);
+      setExams(cloudExams);
+      setLessons(cloudLessons);
+      setExercises(cloudExercises);
+      setTeachers(cloudTeachers);
+
+      if (cloudClasses.length > 0) {
+        setFormClassId((prev) => prev || cloudClasses[0].id);
       }
+      if (!isCloudUser) {
+        setFbUser({ uid: 'shared-guest', isLocal: true });
+      }
+      setDataLoading(false);
+      setAuthReady(true);
     };
 
     if (!hasFirebaseConfig || !auth) {
-      initLocalDemo();
+      loadAllSharedData(false);
       return () => {
         isMounted = false;
       };
@@ -482,8 +535,8 @@ export default function App() {
           await signInAnonymously(auth);
         }
       } catch (err) {
-        console.warn('Firebase auth fallback to local mode:', err);
-        initLocalDemo();
+        console.warn('Firebase auth fallback to shared local mode:', err);
+        loadAllSharedData(false);
       }
     };
 
@@ -493,7 +546,7 @@ export default function App() {
       if (!isMounted) return;
       if (user) {
         setFbUser(user);
-        setAuthReady(true);
+        loadAllSharedData(true);
       }
     });
 
@@ -719,14 +772,15 @@ export default function App() {
         pin: formAccessCode.trim(),
         createdAt: new Date().toISOString()
       };
-      const nextTeachers = [...teachers, newTeacher];
+      const savedTeacher = await saveSharedItem('teachers', newTeacher, false);
+      const nextTeachers = [...teachers, savedTeacher];
       setTeachers(nextTeachers);
       writeLocal('teachers', nextTeachers);
 
       const userProfile = {
-        id: newTeacher.id,
-        name: newTeacher.name,
-        email: newTeacher.email,
+        id: savedTeacher.id,
+        name: savedTeacher.name,
+        email: savedTeacher.email,
         role: 'teacher',
         classId: null,
         className: 'أقسامي'
@@ -965,16 +1019,41 @@ export default function App() {
         writeLocal(target.key, nextList);
         showToast(editingItem ? 'تم التحديث بنجاح' : 'تمت الإضافة ونشر المحتوى للقسم بنجاح');
       } else if (editingItem) {
-        await updateDoc(getPublicDoc(colName, editingItem.id), {
+        const updatedRecord = {
+          ...editingItem,
           ...payload,
           updatedAt: new Date().toISOString()
-        });
+        };
+        await saveSharedItem(colName, updatedRecord, true);
+        const updaterMap = {
+          class: { list: classes, set: setClasses, key: 'classes' },
+          exam: { list: exams, set: setExams, key: 'exams' },
+          lesson: { list: lessons, set: setLessons, key: 'lessons' },
+          exercise: { list: exercises, set: setExercises, key: 'exercises' }
+        };
+        const target = updaterMap[modalType];
+        const nextList = target.list.map((it) =>
+          it.id === editingItem.id ? updatedRecord : it
+        );
+        target.set(nextList);
+        writeLocal(target.key, nextList);
         showToast('تم التحديث بنجاح');
       } else {
-        await addDoc(getPublicCol(colName), {
+        const newRecord = {
           ...payload,
           createdAt: new Date().toISOString()
-        });
+        };
+        const savedRecord = await saveSharedItem(colName, newRecord, false);
+        const updaterMap = {
+          class: { list: classes, set: setClasses, key: 'classes' },
+          exam: { list: exams, set: setExams, key: 'exams' },
+          lesson: { list: lessons, set: setLessons, key: 'lessons' },
+          exercise: { list: exercises, set: setExercises, key: 'exercises' }
+        };
+        const target = updaterMap[modalType];
+        const nextList = [savedRecord, ...target.list];
+        target.set(nextList);
+        writeLocal(target.key, nextList);
         showToast('تمت الإضافة ونشر المحتوى للقسم بنجاح');
       }
 
@@ -1006,7 +1085,19 @@ export default function App() {
         }
         showToast('تم الحذف بنجاح');
       } else {
-        await deleteDoc(getPublicDoc(confirmDelete.col, confirmDelete.id));
+        await deleteSharedItem(confirmDelete.col, confirmDelete.id);
+        const updaterMap = {
+          classes: { list: classes, set: setClasses, key: 'classes' },
+          exams: { list: exams, set: setExams, key: 'exams' },
+          lessons: { list: lessons, set: setLessons, key: 'lessons' },
+          exercises: { list: exercises, set: setExercises, key: 'exercises' }
+        };
+        const target = updaterMap[confirmDelete.col];
+        if (target) {
+          const nextList = target.list.filter((it) => it.id !== confirmDelete.id);
+          target.set(nextList);
+          writeLocal(target.key, nextList);
+        }
         showToast('تم الحذف بنجاح');
       }
     } catch (err) {
@@ -1100,40 +1191,19 @@ export default function App() {
           </div>
 
           <div className="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-center">
-            <div className="mb-8">
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-700 mb-3">
-                <Sparkles className="w-4 h-4 text-amber-500" />
-                <span>{t.demoTitle}</span>
+            <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
+              <div>
+                <h2 className="text-xl font-extrabold text-slate-900">{t.orLogin}</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  اختر صفتك الدراسية للوصول الفوري إلى فضائك الخاص
+                </p>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => handleDemoLogin('teacher')}
-                  className="flex items-center justify-center gap-2.5 p-3.5 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 font-bold transition-all active:scale-[0.98]"
-                >
-                  <GraduationCap className="w-5 h-5" />
-                  <span>{t.demoTeacher}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDemoLogin('student')}
-                  className="flex items-center justify-center gap-2.5 p-3.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 font-bold transition-all active:scale-[0.98]"
-                >
-                  <UserCheck className="w-5 h-5" />
-                  <span>{t.demoStudent}</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="relative flex py-2 items-center mb-6">
-              <div className="flex-grow border-t border-slate-200" />
-              <span className="flex-shrink mx-4 text-slate-400 text-xs font-medium">
-                {t.orLogin}
+              <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                النسخة النهائية
               </span>
-              <div className="flex-grow border-t border-slate-200" />
             </div>
 
-            <div className="grid grid-cols-2 p-1.5 bg-slate-100 rounded-2xl mb-4">
+            <div className="grid grid-cols-2 p-1.5 bg-slate-100/90 rounded-2xl mb-5 border border-slate-200/60">
               <button
                 type="button"
                 onClick={() => {
@@ -1307,7 +1377,7 @@ export default function App() {
                     selectedRole === 'teacher'
                       ? authMode === 'register'
                         ? t.passwordPlaceholder
-                        : 'أدخل الكود السري ديالك (تجريبي: 2026)'
+                        : 'أدخل الكود السري الخاص بك'
                       : t.classCodePlaceholder
                   }
                   value={formAccessCode}
@@ -1320,8 +1390,8 @@ export default function App() {
                 type="submit"
                 className={`w-full py-3.5 rounded-2xl text-white font-bold text-base shadow-lg transition-all active:scale-[0.98] ${
                   selectedRole === 'teacher'
-                    ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-200'
-                    : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200'
+                    ? 'bg-gradient-to-l from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 shadow-indigo-200/80'
+                    : 'bg-gradient-to-l from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 shadow-emerald-200/80'
                 }`}
               >
                 {selectedRole === 'teacher'
